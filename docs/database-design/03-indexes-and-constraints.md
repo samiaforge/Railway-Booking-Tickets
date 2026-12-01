@@ -44,11 +44,10 @@ The following are semantic constraints owned by Better Auth. The exact index nam
 | `stations` | `{ code: 1 }` | unique | Prevent duplicate station codes |
 | `routes` | `{ name: 1 }` | unique | Prevent duplicate route names |
 | `trains` | `{ number: 1 }` | unique | Prevent duplicate train numbers |
-| `trains` | `{ routeId: 1 }` | normal | Find trains on a route |
 | `schedules` | `{ trainId: 1, active: 1 }` | normal | Find active schedules for trip generation |
 | `trips` | `{ trainId: 1, journeyDate: 1 }` | normal | Train/date lookup |
 | `trips` | `{ journeyDate: 1, status: 1 }` | normal | Public search by date and saleable status |
-| `trips` | `{ routeId: 1, journeyDate: 1 }` | normal | Public search by route and date |
+| `trips` | `{ originStationId: 1, destinationStationId: 1, journeyDate: 1, status: 1 }` | normal | Public search by endpoint stations, date, and saleable status |
 
 ### 3.2 Seat and hold indexes
 
@@ -125,15 +124,20 @@ The approved design uses unique partial indexes for `{ bookingReference: 1 }` on
 - `name` is unique.
 - `stops` contains at least two distinct `stationId` values.
 - `stops[].order` starts at 1, is sequential, and has no gaps.
-- Search uses `order` to confirm origin comes before destination.
+- Routes remain an Admin-managed ordered station catalogue used to validate ordered journey paths.
+- Public search uses trip station endpoints and does not traverse a route reference on trains or trips.
 
 ### 5.4 `trains`
 
-- `number` is unique.
-- `routeId` references an existing route.
-- `fareBdt` is a positive integer in whole BDT.
+- `number` is a unique non-empty string.
+- `name`, `origin`, and `destination` are non-empty strings.
+- `departureTime` and `arrivalTime` use `HH:mm` in `Asia/Dhaka`.
+- `timezone` is fixed to `Asia/Dhaka`.
+- `fare` contains exactly `amountMinor` and `currency`; `fare.amountMinor` is a positive integer in poisha and `fare.currency` is `BDT`.
 - Fare is fixed per train. No segment, route, date, class, quota, or passenger-type fare exists.
-- Editing `fareBdt` affects only trips generated afterwards.
+- `capacity` is fixed at `100` and is not editable.
+- `routeId`, `fareBdt`, `description`, and `confirmedCount` do not exist.
+- Editing `fare.amountMinor` affects only trips generated afterwards.
 
 ### 5.5 `schedules`
 
@@ -145,11 +149,16 @@ The approved design uses unique partial indexes for `{ bookingReference: 1 }` on
 
 ### 5.6 `trips`
 
+- `trainId` references an existing train.
+- `origin` and `destination` are readable snapshots copied from the train.
+- `originStationId` and `destinationStationId` reference existing, distinct stations and are resolved from the train endpoint information at generation.
+- Route order may be used to validate that the origin station precedes the destination station.
 - `journeyDate` is a `YYYY-MM-DD` string in `Asia/Dhaka`.
 - `departureAt` and `arrivalAt` are UTC `Date` values.
-- `fareBdt` is a snapshot of `trains.fareBdt` at generation time.
+- `fare` is a snapshot of `trains.fare`; `fare.amountMinor` is a positive integer in poisha and `fare.currency` is `BDT`.
 - `status` is `scheduled` or `inactive`; `inactive` hides the trip from new sales only.
 - Trip generation creates exactly 100 `tripSeats` documents.
+- `routeId`, `fareBdt`, and `confirmedCount` do not exist.
 - Referenced trips are not hard-deleted.
 
 ### 5.7 `tripSeats`
@@ -185,11 +194,12 @@ The approved design uses unique partial indexes for `{ bookingReference: 1 }` on
 - `userId` is the buyer user ID string.
 - `holdId` is unique and references the source hold.
 - One booking has exactly one named passenger; `passengerName` is required and may differ from `userId`.
+- `boardingStationId` and `destinationStationId` equal `trips.originStationId` and `trips.destinationStationId`.
 - `boardingStationName` and `destinationStationName` are snapshots from the referenced stations.
 - `seatNumbers` matches `holds.seatNumbers`.
-- `fareBdt` is the per-seat fare snapshot from the trip.
-- `totalFareBdt` must equal `fareBdt × seatNumbers.length`.
-- `totalPaidBdt` is null until validated success, then stores the validated integer BDT amount.
+- `fare` is the `{ amountMinor, currency }` snapshot from the trip; `fare.amountMinor` is in poisha and `fare.currency` is `BDT`.
+- `totalFareMinor` must equal `fare.amountMinor × seatNumbers.length`.
+- `totalPaidMinor` is null until validated success, then stores the validated integer poisha amount.
 - `bookingStatus` is `pending_payment`, `confirming`, `confirmed`, `failed`, `cancelled`, or `expired`.
 - `paymentStatus` is `pending`, `succeeded`, `failed`, `cancelled`, `expired`, or `succeeded_unfulfilled`.
 - `emailStatus` is `not_sent`, `sending`, `sent`, or `failed`.
@@ -206,11 +216,13 @@ The approved design uses unique partial indexes for `{ bookingReference: 1 }` on
 - `environment` is always `sandbox`.
 - `currency` is always `BDT`.
 - `tranId` is unique.
-- `amountBdt` is an integer and must equal `bookings.totalFareBdt`; the gateway receives a two-decimal string such as `1240.00`.
+- `amountMinor` is an integer in poisha and must equal `bookings.totalFareMinor`.
+- The gateway receives a two-decimal BDT string derived by exact integer conversion; for example, `124000` poisha becomes `"1240.00"`.
+- Client-supplied amounts are never accepted.
 - `status` is `pending`, `succeeded`, `failed`, `cancelled`, `expired`, or `succeeded_unfulfilled`.
 - A succeeded payment is never reverted to `pending`.
 - A terminal `failed`, `cancelled`, or `expired` payment may move one way to `succeeded_unfulfilled` when a later validated success is reconciled after terminalization, including after hold expiry or prior failure/cancel terminalization.
-- Ownership transfer for an already-succeeded payment requires revalidation and matching `validationId`, `amountBdt`, and `currency`.
+- Ownership transfer for an already-succeeded payment requires revalidation and matching `validationId`, `amountMinor`, and `currency`.
 - No card number, CVC, or bank-detail fields exist.
 - P-05 `payments.status` index is deferred.
 
@@ -220,7 +232,7 @@ The approved design uses unique partial indexes for `{ bookingReference: 1 }` on
 - `validationId` is unique and is the idempotency key.
 - `rawStatus` records the gateway-reported status.
 - `status` is `processing`, `processed`, or `ignored_late_success`.
-- `amountBdt` is the validated integer BDT amount and must match the payment/booking total.
+- `amountMinor` is the validated integer poisha amount and must match the payment/booking total.
 - `claimToken`, `claimedAt`, and `leaseExpiresAt` are required; normal mutations require `leaseExpiresAt > now`.
 - Reclaim is allowed only for an expired claim with the matching old token.
 - This collection is an idempotency log, not a queue.

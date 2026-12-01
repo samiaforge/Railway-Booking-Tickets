@@ -20,8 +20,8 @@ All data is fictional and not affiliated with Bangladesh Railway. SSLCommerz val
 
 ## 2. Conventions
 
-- BDT amounts are stored as integer BDT.
-- SSLCommerz receives amount as a two-decimal string such as `1240.00`.
+- BDT amounts are stored as integer minor units (poisha).
+- SSLCommerz receives a two-decimal BDT string derived from poisha by exact integer conversion; `124000` poisha becomes `1240.00`.
 - Times are stored as UTC `ISODate`; journey date is a `YYYY-MM-DD` string in `Asia/Dhaka`.
 - User IDs from Better Auth are stored as strings in app collections.
 - App references to catalogue/inventory documents use ObjectId values.
@@ -193,16 +193,25 @@ These collections are shown for reference only. Custom code must not hand-write 
 }
 ```
 
+Routes remain an Admin-managed ordered station catalogue. Trains and trips do not store a route reference.
+
 ### 5.4 `trains`
 
 ```text
 {
   _id: ObjectId("671a00000000000000000030"),
-  number: "701",
   name: "Suborno Demo Express",
-  routeId: ObjectId("671a00000000000000000020"),
-  fareBdt: 620,
-  description: "Fictional demo train",
+  number: "701",
+  origin: "Dhaka",
+  destination: "Chittagong",
+  departureTime: "16:30",
+  arrivalTime: "21:10",
+  timezone: "Asia/Dhaka",
+  fare: {
+    amountMinor: 62000,
+    currency: "BDT"
+  },
+  capacity: 100,
   createdAt: ISODate("2026-11-29T08:00:00Z"),
   updatedAt: ISODate("2026-11-29T08:00:00Z")
 }
@@ -228,11 +237,17 @@ These collections are shown for reference only. Custom code must not hand-write 
 {
   _id: ObjectId("671a00000000000000000050"),
   trainId: ObjectId("671a00000000000000000030"),
-  routeId: ObjectId("671a00000000000000000020"),
+  origin: "Dhaka",
+  destination: "Chittagong",
+  originStationId: ObjectId("671a00000000000000000010"),
+  destinationStationId: ObjectId("671a00000000000000000011"),
   journeyDate: "2026-12-05",
   departureAt: ISODate("2026-12-05T10:30:00Z"),
   arrivalAt: ISODate("2026-12-05T15:10:00Z"),
-  fareBdt: 620,
+  fare: {
+    amountMinor: 62000,
+    currency: "BDT"
+  },
   status: "scheduled",
   createdAt: ISODate("2026-11-29T08:00:00Z")
 }
@@ -312,9 +327,12 @@ This snapshot shows the state after a validated IPN has inserted the notificatio
   boardingStationName: "Dhaka Central (Fictional)",
   destinationStationName: "Chittagong Demo (Fictional)",
   seatNumbers: [12, 13],
-  fareBdt: 620,
-  totalFareBdt: 1240,
-  totalPaidBdt: null,
+  fare: {
+    amountMinor: 62000,
+    currency: "BDT"
+  },
+  totalFareMinor: 124000,
+  totalPaidMinor: null,
   bookingStatus: "pending_payment",
   paymentStatus: "pending",
   emailStatus: "not_sent",
@@ -339,7 +357,7 @@ This snapshot shows the state after a validated IPN has inserted the notificatio
 }
 ```
 
-`totalFareBdt` is `620 × 2 = 1240`.
+`totalFareMinor` is `62000 × 2 = 124000` poisha, displayed as `1240.00` BDT.
 
 ### 6.5 `payments`
 
@@ -353,7 +371,7 @@ This snapshot shows the state after a validated IPN has inserted the notificatio
   sessionKey: "sessionkey-from-sslcommerz",
   validationId: null,
   bankTranId: null,
-  amountBdt: 1240,
+  amountMinor: 124000,
   currency: "BDT",
   status: "pending",
   confirmationClaimToken: null,
@@ -363,7 +381,7 @@ This snapshot shows the state after a validated IPN has inserted the notificatio
 }
 ```
 
-The gateway-facing amount string for this payment is `1240.00`; the stored value is integer `1240`.
+The gateway-facing amount string for this payment is `1240.00`; the stored value is integer `124000` poisha.
 
 ### 6.6 `paymentNotifications`
 
@@ -376,7 +394,7 @@ The gateway-facing amount string for this payment is `1240.00`; the stored value
   holdId: ObjectId("671a00000000000000000060"),
   rawStatus: "VALIDATED",
   status: "processing",
-  amountBdt: 1240,
+  amountMinor: 124000,
   claimToken: ObjectId("671a00000000000000000091"),
   claimedAt: ISODate("2026-11-29T08:01:20Z"),
   leaseExpiresAt: ISODate("2026-11-29T08:06:20Z"),
@@ -465,9 +483,12 @@ The confirmation fields are cleared only after final cleanup. The historical `co
   boardingStationName: "Dhaka Central (Fictional)",
   destinationStationName: "Chittagong Demo (Fictional)",
   seatNumbers: [12, 13],
-  fareBdt: 620,
-  totalFareBdt: 1240,
-  totalPaidBdt: 1240,
+  fare: {
+    amountMinor: 62000,
+    currency: "BDT"
+  },
+  totalFareMinor: 124000,
+  totalPaidMinor: 124000,
   bookingStatus: "confirmed",
   paymentStatus: "succeeded",
   emailStatus: "sent",
@@ -504,7 +525,7 @@ The confirmation fields are cleared only after final cleanup. The historical `co
   sessionKey: "sessionkey-from-sslcommerz",
   validationId: "val_abc123",
   bankTranId: "BANK-DEMO-001",
-  amountBdt: 1240,
+  amountMinor: 124000,
   currency: "BDT",
   status: "succeeded",
   confirmationClaimToken: null,
@@ -525,7 +546,7 @@ The confirmation fields are cleared only after final cleanup. The historical `co
   holdId: ObjectId("671a00000000000000000060"),
   rawStatus: "VALIDATED",
   status: "processed",
-  amountBdt: 1240,
+  amountMinor: 124000,
   claimToken: ObjectId("671a00000000000000000091"),
   claimedAt: ISODate("2026-11-29T08:01:20Z"),
   leaseExpiresAt: ISODate("2026-11-29T08:06:20Z"),
@@ -573,7 +594,11 @@ The sample documents intentionally contain no:
 - seat confirmation token or seat confirmation lease;
 - Stripe session ID, PaymentIntent ID, event ID, or webhook signature secret;
 - card number, CVC, full ID number, or bank-detail field;
-- capacity, class, quota, RAC, or waitlist field;
+- editable capacity field; fixed `trains.capacity: 100` is shown instead;
+- `trains.routeId`, `trains.fareBdt`, `trains.description`, or `trains.confirmedCount`;
+- `trips.routeId`, `trips.fareBdt`, or `trips.confirmedCount`;
+- `fareBdt`, `totalFareBdt`, `totalPaidBdt`, or `amountBdt`;
+- class, quota, RAC, or waitlist field;
 - `emailAttempts` array;
 - cancellation, refund, or amendment collection.
 
@@ -581,4 +606,4 @@ The sample documents intentionally contain no:
 
 ## 10. Consistency note
 
-All ObjectId references, fare snapshots, station-name snapshots, BDT amounts, status values, and ownership fields in these samples match the approved rules in `01-collection-design.md` through `04-booking-and-seat-reservation-logic.md`. Snapshot A and Snapshot B are separate points in time for the same fictional booking.
+All ObjectId references, station endpoint references, fare snapshots, station-name snapshots, BDT poisha amounts, status values, and ownership fields in these samples match the approved rules in `01-collection-design.md` through `04-booking-and-seat-reservation-logic.md`. Snapshot A and Snapshot B are separate points in time for the same fictional booking.

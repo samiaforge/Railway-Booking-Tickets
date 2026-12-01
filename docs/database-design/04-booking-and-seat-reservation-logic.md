@@ -29,7 +29,7 @@ A mutable operation must include the current state and owner condition in its fi
 
 ### 2.1 Authoritative seat states
 
-`tripSeats` is the only authoritative seat inventory collection.
+`tripSeats` is the only authoritative seat inventory collection. Confirmed seat counts are derived from `tripSeats`; no `confirmedCount` is stored on `trains` or `trips`.
 
 | Seat `status` | Owner field | Required companion fields |
 | --- | --- | --- |
@@ -64,6 +64,8 @@ If every update succeeds, insert:
 
 - one `holds` document with `_id = holdId`, `expiresAt = now + 10 minutes`, `status: "active"`;
 - one `bookings` document with `holdId = holdId`, `bookingStatus: "pending_payment"`, `paymentStatus: "pending"`.
+
+Before writing the booking, the backend validates that the requested `boardingStationId` and `destinationStationId` equal `trips.originStationId` and `trips.destinationStationId`. It copies `trips.fare` into `bookings.fare` and computes `totalFareMinor = fare.amountMinor × seatNumbers.length` using integer arithmetic. These values are never accepted from the browser.
 
 If any seat update fails or is skipped, release only the seats that carry this new `holdId`:
 
@@ -200,7 +202,7 @@ The same final cleanup clears the corresponding confirmation fields on the confi
 
 - Only the backend creates SSLCommerz sessions.
 - The browser redirects to the SSLCommerz-hosted page; the app never collects card data.
-- Amount is sent as a two-decimal string, for example `1240.00`, while BDT is stored as integer `1240`.
+- Amounts are stored as BDT integer minor units (poisha); `124000` poisha is sent to the gateway as the two-decimal string `"1240.00"` using exact integer conversion, with no floating-point arithmetic.
 - Browser success/fail/cancel return URLs are display-only. They never confirm a booking.
 - The sole confirmation authority is a backend IPN that has been checked with the SSLCommerz sandbox Order Validation API.
 
@@ -233,7 +235,7 @@ The hold must still be active and unexpired:
 
 Lazy expiry runs first. If the hold is expired, refuse with `HOLD_EXPIRED`.
 
-The payment document stores our generated unique `tranId`, the returned `sessionKey`, `amountBdt = bookings.totalFareBdt`, `provider: "sslcommerz"`, `environment: "sandbox"`, and `currency: "BDT"`. Client-supplied amounts are never accepted.
+The payment document stores our generated unique `tranId`, the returned `sessionKey`, `amountMinor = bookings.totalFareMinor`, `provider: "sslcommerz"`, `environment: "sandbox"`, and `currency: "BDT"`. The gateway amount string is derived from `amountMinor` by integer division and remainder with a zero-padded two-digit fraction. Client-supplied amounts are never accepted.
 
 ### 4.3 IPN receive and deduplication
 
@@ -276,9 +278,11 @@ Call the SSLCommerz sandbox Order Validation API with `val_id`, store ID, store 
 Accept only validation `status` of `VALID` or `VALIDATED`. Then verify:
 
 - validated `tran_id` matches `payments.tranId`;
-- validated amount, parsed from the two-decimal gateway string, equals `payments.amountBdt` and `bookings.totalFareBdt`;
+- validated amount, parsed from the two-decimal gateway string into integer poisha, equals `payments.amountMinor` and `bookings.totalFareMinor`;
 - validated currency is `BDT`;
 - any booking correlation value such as `value_a` matches `payments.bookingId`.
+
+The amount parser must require exactly two fractional digits and rebuild the poisha integer from the whole and fractional parts using integer arithmetic only.
 
 On mismatch, return `400 PAYMENT_NOT_VALIDATED` and make no confirmation state change.
 
@@ -294,7 +298,7 @@ Only after successful Order Validation, insert:
   holdId: holdId,
   rawStatus: validatedStatus,
   status: "processing",
-  amountBdt: validatedAmountBdt,
+  amountMinor: validatedAmountMinor,
   claimToken: T_n,
   claimedAt: now,
   leaseExpiresAt: now + 5m,
@@ -468,7 +472,7 @@ update: {
   confirmationPhase: "post_booking",
   paymentStatus: "succeeded",
   bookingReference: generatedUniqueReference,
-  totalPaidBdt: validatedAmountBdt,
+  totalPaidMinor: validatedAmountMinor,
   confirmedAt: now,
   updatedAt: now
 }
@@ -1318,4 +1322,4 @@ These limitations are accepted for this Atlas M0 educational MVP.
 
 ## 12. Consistency note
 
-All rules in this document preserve the approved decisions: SSLCommerz sandbox only, fixed fare per train, `totalFareBdt = fareBdt × seatNumbers.length`, no TTL index, no `cleanupAfter`, no seat-level confirmation token, no Stripe fields, P-03 and P-05 deferred, held-first/booked-second cleanup, booking-first lazy expiry, and token/lease ownership with matching-old-token reclaim.
+All rules in this document preserve the approved decisions: SSLCommerz sandbox only, fixed fare per train, `totalFareMinor = fare.amountMinor × seatNumbers.length` in integer poisha, exact integer-based gateway conversion, trip endpoint station references instead of `routeId`, confirmed counts derived from `tripSeats`, no TTL index, no `cleanupAfter`, no seat-level confirmation token, no Stripe fields, P-03 and P-05 deferred, held-first/booked-second cleanup, booking-first lazy expiry, and token/lease ownership with matching-old-token reclaim.

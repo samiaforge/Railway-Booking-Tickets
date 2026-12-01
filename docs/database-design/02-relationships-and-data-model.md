@@ -12,9 +12,9 @@
 
 ## 1. Relationship principles
 
-1. **Reference shared or mutable entities.** Users, stations, routes, trains, schedules, and trips are referenced by ObjectId or string user ID.
+1. **Reference shared or mutable entities.** Users, stations, routes, trains, schedules, and trips are referenced by ObjectId or string user ID. Routes remain an Admin-managed ordered station catalogue but are not a parent of trains or trips.
 2. **Embed small ordered lists.** `routes.stops` is embedded because it is small and always read with the route.
-3. **Snapshot business facts.** Fare and station names are copied into bookings so history does not change when catalogue records are edited.
+3. **Snapshot business facts.** Fare is copied into trips and bookings, and endpoint strings plus station IDs are copied into trips; station IDs and names are copied into bookings so history does not change when catalogue records are edited.
 4. **One seat document per trip seat.** This makes atomic seat-state updates possible without multi-document transactions.
 5. **Separate transient and durable records.** Holds are temporary; bookings are durable; notification records are an idempotency log.
 6. **No hard deletes for referenced records.** Use `trips.status: "inactive"` instead of deleting trips used by bookings.
@@ -30,8 +30,8 @@ erDiagram
   user ||--o{ bookings : "userId (string)"
 
   stations ||--o{ routes : "stops[].stationId"
-  routes ||--o{ trains : "routeId"
-  routes ||--o{ trips : "routeId"
+  stations ||--o{ trips : "originStationId"
+  stations ||--o{ trips : "destinationStationId"
 
   trains ||--o{ schedules : "trainId"
   trains ||--o{ trips : "trainId"
@@ -50,6 +50,8 @@ erDiagram
   bookings ||--o{ paymentNotifications : "bookingId"
   holds ||--o{ paymentNotifications : "holdId"
 ```
+
+Routes are retained as an ordered station catalogue and are not directly linked to trains or trips.
 
 ---
 
@@ -72,19 +74,20 @@ Rules:
 ### 3.2 Stations, routes, trains, schedules, trips
 
 - `routes.stops[].stationId` references `stations._id`.
-- `trains.routeId` references `routes._id`.
 - `schedules.trainId` references `trains._id`.
 - `trips.trainId` references `trains._id`.
-- `trips.routeId` is copied from the train for simpler public search.
+- `trips.originStationId` and `trips.destinationStationId` reference `stations._id`.
+- `trips.origin` and `trips.destination` are readable snapshots copied from the train.
+- Trains and trips do not store a route reference.
 
-A train has many schedules; a schedule generates many dated trips. A trip is the bookable entity. Editing train name or fare does not rewrite old trips.
+A train has many schedules; a schedule generates many dated trips. A trip is the bookable entity. Editing train name or fare does not rewrite old trips. Trip generation resolves the train endpoint information to station IDs and copies the endpoint strings, station IDs, and fare object onto the trip. Route order remains an Admin catalogue validation rule for ordered journey paths.
 
 Public search uses:
 
-- `trips.routeId`,
+- `trips.originStationId`,
+- `trips.destinationStationId`,
 - `trips.journeyDate`,
-- `trips.status`,
-- and route stop order to confirm origin comes before destination.
+- `trips.status`.
 
 The journey date is a string in Asia/Dhaka. Departure and arrival are UTC Dates.
 
@@ -114,11 +117,11 @@ When a seat becomes booked, `holdId` is cleared and `bookingId` is set.
 
 ### 3.5 Bookings to stations and fares
 
-- `bookings.boardingStationId` and `destinationStationId` reference stations.
-- `boardingStationName` and `destinationStationName` are snapshots.
-- `bookings.fareBdt` is the per-seat fare snapshot from `trips.fareBdt`.
-- `bookings.totalFareBdt` equals `fareBdt × seatNumbers.length`.
-- `payments.amountBdt` must equal `bookings.totalFareBdt`.
+- `bookings.boardingStationId` and `destinationStationId` reference stations and must equal `trips.originStationId` and `trips.destinationStationId`.
+- `boardingStationName` and `destinationStationName` are snapshots from those referenced stations.
+- `bookings.fare` is the `{ amountMinor, currency }` snapshot copied from `trips.fare`.
+- `bookings.totalFareMinor` equals `fare.amountMinor × seatNumbers.length` in integer poisha.
+- `payments.amountMinor` must equal `bookings.totalFareMinor`.
 
 ### 3.6 Bookings to payments and notifications
 
@@ -137,7 +140,8 @@ When a seat becomes booked, `holdId` is cleared and `bookingId` is set.
 | --- | --- | --- |
 | Route stops | Embedded in `routes.stops` | Small ordered list always read with route |
 | Seat numbers in hold/booking | Embedded array | Short list chosen by passenger |
-| Fare snapshot on trip/booking | Embedded scalar | Protects history from later fare edits |
+| Fare snapshot on trip/booking | Embedded document `{ amountMinor, currency }` | Protects history from later fare edits |
+| Station endpoints on trip | ObjectId references plus readable strings | Supports endpoint-based search and stable display |
 | Station name snapshot on booking | Embedded scalar | Stable ticket display |
 | Users/stations/trains/trips | Referenced | Shared and mutable |
 | Seats | Separate documents | Independent atomic state changes |
@@ -206,9 +210,11 @@ MongoDB does not enforce foreign keys. The application must:
 - validate referenced IDs exist before writing,
 - never hard-delete referenced catalogue/trip records,
 - use `trips.status: "inactive"` to hide trips,
-- validate station order through embedded route `order`,
+- validate route stop order through embedded route `order`,
+- validate trip station references exist and match the resolved train endpoints,
+- validate booking station IDs against trip endpoint station IDs,
 - validate seat numbers are between 1 and 100,
-- validate payment amount against `bookings.totalFareBdt`,
+- validate payment amount against `bookings.totalFareMinor`,
 - validate IPN through Order Validation API before any confirmation write.
 
 ---
