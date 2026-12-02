@@ -1,14 +1,30 @@
-import express, { type Express, type Request, type Response } from 'express';
-import router from './routes/index.ts';
+import cors from "cors";
+import express, { type Express, type Request, type Response } from "express";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./lib/auth.ts";
+import router from "./routes/index.ts";
 
 const app: Express = express();
+const webURL = process.env.WEB_URL || "http://localhost:3000";
 
-app.use("/api/v1", router)
+app.use(
+  cors({
+    origin: webURL,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  }),
+);
 
-app.get('/', (req: Request, res: Response) => {
-  res.send('Hello Railway buddy');
+// Better Auth handler must be mounted before express.json().
+app.all("/api/auth/*splat", toNodeHandler(auth));
+
+app.use(express.json());
+
+app.use("/api/v1", router);
+
+app.get("/", (req: Request, res: Response) => {
+  res.send("Hello Railway buddy");
 });
-
-// app.listen(5000);
 
 export default app;

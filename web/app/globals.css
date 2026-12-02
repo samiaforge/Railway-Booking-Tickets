@@ -1,1 +1,84 @@
 @import "tailwindcss";
+
+:root {
+  --signal-navy: #153b50;
+  --timetable-white: #f4f6f3;
+  --track-mist: #dce5e7;
+  --signal-amber: #e6a23c;
+  --platform-green: #287a67;
+  --stop-red: #c6534b;
+
+  --background: var(--timetable-white);
+  --foreground: var(--signal-navy);
+  --surface: #fbfcfa;
+  --border: var(--track-mist);
+  --muted: #4f636d;
+  --navy-soft: #1d4f67;
+}
+
+.dark {
+  --background: #0f202b;
+  --foreground: #eef3f1;
+  --surface: #153244;
+  --border: #284657;
+  --muted: #afc0c7;
+  --navy-soft: #dce5e7;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-signal-navy: var(--signal-navy);
+  --color-timetable-white: var(--timetable-white);
+  --color-track-mist: var(--track-mist);
+  --color-signal-amber: var(--signal-amber);
+  --color-platform-green: var(--platform-green);
+  --color-stop-red: var(--stop-red);
+  --color-navy-soft: var(--navy-soft);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--signal-amber) 28%, white);
+    color: var(--signal-navy);
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--signal-amber);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
