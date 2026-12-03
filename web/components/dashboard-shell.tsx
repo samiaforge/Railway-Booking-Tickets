@@ -190,14 +190,26 @@ function getSectionLabel(pathname: string) {
   return "Overview";
 }
 
+function subscribeToHydration() {
+  return () => {};
+}
+
+function getClientHydrationSnapshot() {
+  return true;
+}
+
+function getServerHydrationSnapshot() {
+  return false;
+}
+
 function SidebarPanel({
   user,
-  isPending,
+  sessionReady,
   onNavigate,
   onSignOut,
 }: {
   user: SessionUser | null;
-  isPending: boolean;
+  sessionReady: boolean;
   onNavigate?: () => void;
   onSignOut: () => void;
 }) {
@@ -263,7 +275,7 @@ function SidebarPanel({
       </nav>
 
       <div className="border-t border-white/10 p-4">
-        {isPending ? (
+        {!sessionReady ? (
           <div className="h-10" aria-hidden="true" />
         ) : (
           <div className="flex items-center gap-3">
@@ -286,23 +298,25 @@ function SidebarPanel({
             Back to public site
             <ArrowUpRightIcon />
           </Link>
-          {user ? (
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="inline-flex items-center rounded-sm px-2 py-1.5 text-left text-xs text-track-mist/72 transition-colors hover:bg-white/6 hover:text-timetable-white"
-            >
-              Sign out
-            </button>
-          ) : (
-            <Link
-              href="/login"
-              onClick={onNavigate}
-              className="inline-flex items-center rounded-sm px-2 py-1.5 text-xs font-medium text-[#f2ce2e] transition-colors hover:bg-white/6"
-            >
-              Sign in to continue
-            </Link>
-          )}
+          {sessionReady ? (
+            user ? (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="inline-flex items-center rounded-sm px-2 py-1.5 text-left text-xs text-track-mist/72 transition-colors hover:bg-white/6 hover:text-timetable-white"
+              >
+                Sign out
+              </button>
+            ) : (
+              <Link
+                href="/login"
+                onClick={onNavigate}
+                className="inline-flex items-center rounded-sm px-2 py-1.5 text-xs font-medium text-[#f2ce2e] transition-colors hover:bg-white/6"
+              >
+                Sign in to continue
+              </Link>
+            )
+          ) : null}
         </div>
       </div>
     </>
@@ -314,9 +328,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const mounted = React.useSyncExternalStore(
+    subscribeToHydration,
+    getClientHydrationSnapshot,
+    getServerHydrationSnapshot,
+  );
   const user = session?.user ?? null;
   const displayName = user?.name || user?.email || "Not signed in";
   const sectionLabel = getSectionLabel(pathname);
+  const sessionReady = mounted && !isPending;
 
   async function handleSignOut() {
     await authClient.signOut();
@@ -330,7 +350,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden w-[17.5rem] shrink-0 flex-col border-r border-white/10 bg-signal-navy text-timetable-white lg:flex">
         <SidebarPanel
           user={user}
-          isPending={isPending}
+          sessionReady={sessionReady}
           onSignOut={handleSignOut}
         />
       </aside>
@@ -362,7 +382,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 <ArrowUpRightIcon />
               </Link>
               <span className="hidden h-6 w-px bg-track-mist sm:block" aria-hidden="true" />
-              {isPending ? (
+              {!sessionReady ? (
                 <div className="h-9 w-[9rem]" aria-hidden="true" />
               ) : (
                 <div className="hidden items-center gap-2.5 sm:flex">
@@ -406,7 +426,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </button>
             <SidebarPanel
               user={user}
-              isPending={isPending}
+              sessionReady={sessionReady}
               onNavigate={() => setMobileOpen(false)}
               onSignOut={handleSignOut}
             />

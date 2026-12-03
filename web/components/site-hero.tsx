@@ -1,38 +1,59 @@
 "use client"
 
+import { useSyncExternalStore } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { motion, useReducedMotion } from "motion/react"
 
+const todayFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Dhaka",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+})
+
+function subscribeToToday() {
+  return () => {}
+}
+
+function getTodayLabel() {
+  return todayFormatter.format(new Date())
+}
+
+function getServerTodayLabel() {
+  return ""
+}
+
 const departures = [
   {
-    train: "701",
-    name: "Suborno Demo Express",
-    from: "DHK",
-    to: "CTG",
-    depart: "16:30",
-    arrive: "21:10",
-    status: "Boarding soon",
+    train: "803",
+    name: "Suborno Intercity Train",
+    from: "BAR",
+    to: "LAL",
+    depart: "17:55",
+    arrive: "20:55",
+    status: "Soon departure",
     highlight: true,
   },
   {
-    train: "405",
-    name: "Padma Local",
-    from: "DHK",
-    to: "RAJ",
-    depart: "17:15",
-    arrive: "21:45",
-    status: "On schedule",
+    train: "805",
+    name: "Shitalakshya Train",
+    from: "NET",
+    to: "BAN",
+    depart: "19:20",
+    arrive: "21:20",
+    status: "On time",
     highlight: false,
   },
   {
-    train: "223",
-    name: "Eastern Commuter",
-    from: "DHK",
-    to: "SYL",
-    depart: "18:05",
-    arrive: "23:20",
-    status: "On schedule",
+    train: "804",
+    name: "Sundarbans Comet Train",
+    from: "CTG",
+    to: "MYM",
+    depart: "20:30",
+    arrive: "22:30",
+    status: "On time",
     highlight: false,
   },
 ]
@@ -104,6 +125,11 @@ function RouteDiagram() {
 
 export function SiteHero() {
   const reduceMotion = useReducedMotion()
+  const todayLabel = useSyncExternalStore(
+    subscribeToToday,
+    getTodayLabel,
+    getServerTodayLabel,
+  )
 
   const ease = [0.22, 1, 0.36, 1] as [number, number, number, number]
 
@@ -201,10 +227,14 @@ export function SiteHero() {
           <div className="overflow-hidden rounded-sm border border-track-mist bg-timetable-white/[0.97] shadow-[0_24px_80px_rgba(7,20,30,0.28)] backdrop-blur-sm">
             <div className="flex items-center justify-between gap-4 border-b border-track-mist px-5 py-4 sm:px-6">
               <div>
-                <p className="text-sm font-medium text-signal-navy">Today&apos;s departures</p>
-                <p className="mt-1 text-sm text-signal-navy/70">Dhaka Central station board</p>
+                <p className="text-sm font-medium text-signal-navy">Soon departure</p>
+                <p className="mt-1 text-sm text-signal-navy/70">
+                  Today&apos;s date · {todayLabel || "Loading..."}
+                </p>
               </div>
-              <p className="font-mono text-[0.72rem] text-signal-navy/70">Local time 15:48</p>
+              <p className="font-mono text-[0.72rem] text-signal-navy/70">
+                {departures.length} trains
+              </p>
             </div>
 
             <RouteDiagram />

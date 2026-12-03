@@ -18,8 +18,8 @@ const modules = [
   {
     href: "/dashboard/trains",
     label: "Trains & schedules",
-    description: "Create trains, set fixed fares, and generate dated trips.",
-    status: "Planned",
+    description: "Browse your trains and add new ones with fixed fares.",
+    status: "Open now",
   },
   {
     href: "/dashboard/bookings",
