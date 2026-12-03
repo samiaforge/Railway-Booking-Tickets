@@ -1,3 +1,6 @@
+import ClosingCTA from "@/components/closingCta"
+import FAQ from "@/components/FAQ"
+import Footer from "@/components/footer"
 import { SiteHero } from "@/components/site-hero"
 import { SiteNavbar } from "@/components/site-navbar"
 
@@ -8,6 +11,9 @@ export default function Page() {
       <main>
         <SiteHero />
       </main>
+      <FAQ/>
+      <ClosingCTA/>
+      <Footer/>
     </div>
   )
 }
