@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TimeSelect } from "@/components/ui/time-select";
@@ -177,12 +178,15 @@ export default function NewTrainPage() {
 
             <div className="grid gap-2">
               <Label htmlFor="journeyDate">Journey date</Label>
-              <Input
+              <DatePicker
                 id="journeyDate"
                 name="journeyDate"
-                type="date"
                 value={train.journeyDate}
-                onChange={handleChange}
+                onChange={(value) => {
+                  setTrain({ ...train, journeyDate: value });
+                  setSavedTrain(null);
+                  setErrorMessage("");
+                }}
                 required
               />
               <p className="text-xs leading-5 text-muted">
