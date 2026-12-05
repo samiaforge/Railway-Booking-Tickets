@@ -14,15 +14,25 @@ export type PaymentStatus =
   | "expired"
   | "succeeded_unfulfilled";
 
+export type PassengerGender = "female" | "male" | "other";
+
+export type PassengerIdType = "nid" | "birth_registration";
+
+export type HoldPassenger = {
+  seatNumber: number;
+  name: string;
+  age: number;
+  gender: PassengerGender;
+  idType: PassengerIdType | null;
+  idLast4: string | null;
+};
+
 export type HoldRequest = {
   tripId: string;
   seatNumbers: number[];
-  passengerInfo: {
-    name: string;
-    contactEmail: string;
-    contactPhone: string;
-    idLast4?: string;
-  };
+  contactEmail: string;
+  contactPhone: string;
+  passengers: HoldPassenger[];
 };
 
 export type HoldResponse = {

@@ -14,7 +14,7 @@ This document turns the final SRS into a realistic build plan. Every feature bel
 
 Guiding rule:
 
-> Build the smallest believable booking app that proves public search, role safety, trip-specific 100-seat inventory, no double booking, backend-validated SSLCommerz sandbox payment, one named passenger per ticket, digital ticket, and email — then stop.
+> Build the smallest believable booking app that proves public search, role safety, trip-specific 100-seat inventory, no double booking, backend-validated SSLCommerz sandbox payment, one passenger per selected seat, digital ticket, and email - then stop.
 
 ---
 
@@ -42,14 +42,14 @@ Guiding rule:
 | MVP-07 | Public trip search | Find valid trips by origin, destination, and date without login. | Public | MVP-05, MVP-06 | **P0 — build 7** |
 | MVP-08 | Public seat availability API | Return exactly 100 trip-specific seats with current statuses. | Public | MVP-06, MVP-07 | **P0 — build 8** |
 | MVP-09 | 10×10 seat grid | Let anyone view available/held/booked seats; require login to hold. | Public, Passenger | MVP-08 | **P0 — build 9** |
-| MVP-10 | Named passenger form | Collect one required passenger name, contact email, phone, optional ID last four digits. | Passenger | MVP-09 | **P0 — build 10** |
+| MVP-10 | Passenger details form | Collect booking contact email/phone and one passenger per selected seat (name, age, gender, optional ID type + last 4 digits). | Passenger | MVP-09 | **P0 - build 10** |
 | MVP-11 | Atomic hold creation | Hold all chosen seats or none; create pending booking and 10-minute expiry. | Passenger, System | MVP-08–MVP-10 | **P0 — build 11** |
 | MVP-12 | Lazy hold expiry | Release expired holds on availability/hold/checkout/IPN requests; no worker. | System | MVP-11 | **P0 — build 12** |
 | MVP-13 | SSLCommerz sandbox session | Backend creates hosted payment session with server-side BDT amount. | Passenger | MVP-11 | **P0 — build 13** |
 | MVP-14 | IPN validation and confirmation | Receive IPN, call Order Validation API, deduplicate `val_id`, confirm booking, mark seats booked, generate reference. | System, Passenger | MVP-12, MVP-13 | **P0 — build 14** |
 | MVP-15 | Failure/cancel/expiry handling | Release seats and mark booking failed/cancelled/expired; flag late success for Admin. | System, Passenger, Admin | MVP-12, MVP-14 | **P0 — build 15** |
-| MVP-16 | Digital ticket and booking history | Show reference, train, named passenger, seats, total paid, and statuses; list own bookings. | Passenger | MVP-14 | **P0 — build 16** |
-| MVP-17 | SMTP confirmation email | Send reference, train details, named passenger, seats, and total paid after confirmation. | Passenger | MVP-14 | **P0 — build 17** |
+| MVP-16 | Digital ticket and booking history | Show reference, train, passengers (one per seat), seats, total paid, and statuses; list own bookings. | Passenger | MVP-14 | **P0 - build 16** |
+| MVP-17 | SMTP confirmation email | Send reference, train details, passengers with assigned seats, and total paid after confirmation. | Passenger | MVP-14 | **P0 - build 17** |
 | MVP-18 | Operator/Admin read-only views | Operator sees all bookings; Admin also sees users and exceptions. | Operator, Admin | MVP-14 | **P0 — build 18** |
 | MVP-19 | Error handling and tests | Consistent API errors, basic tests, manual checklist, responsive polish. | Developer, All | MVP-01–MVP-18 | **P0 — build 19** |
 | MVP-20 | Vercel deployment | Deploy the Next.js frontend and Express TypeScript API in one Vercel project with Atlas, SSLCommerz sandbox, SMTP, and CORS configured. | Developer, All | MVP-19 | **P0 — build 20** |
@@ -57,7 +57,7 @@ Guiding rule:
 ## MVP exit criteria
 
 1. A public visitor can search trips and view seat availability without login.
-2. A Passenger can register, log in, select seats, enter one named passenger, pay via SSLCommerz sandbox, view a ticket, and see it in history.
+2. A Passenger can register, log in, select seats, enter passenger details for each selected seat, pay via SSLCommerz sandbox, view a ticket, and see it in history.
 3. A failed or cancelled sandbox payment releases seats and issues no ticket.
 4. Two simultaneous requests for the same seat produce exactly one hold.
 5. Expired holds are released without a background worker.
@@ -79,7 +79,7 @@ Guiding rule:
 | V2-02 | PDF ticket download | Portable ticket copy. | Passenger | MVP-16 | **P1** |
 | V2-03 | QR token and Operator scan verification | Demo-desk ticket checking. | Passenger, Operator | MVP-16 | **P1** |
 | V2-04 | Admin audit-log screen | Browse who changed what. | Admin | MVP-19 logs | **P2** |
-| V2-05 | Saved passenger profiles | Reuse a named passenger's details. | Passenger | MVP-10 | **P2** |
+| V2-05 | Saved passenger profiles | Reuse saved passenger details. | Passenger | MVP-10 | **P2** |
 | V2-06 | Availability cache | Reduce database reads on public search. | Public, System | MVP-08 | **P2** |
 | V2-07 | Rate limiting | Protect auth and booking endpoints. | System | MVP-04 | **P2** |
 
@@ -100,7 +100,7 @@ None of these may be started before MVP sign-off.
 | FUT-07 | Mobile app | Native phone experience. | Passenger | Stable API | **P3** |
 | FUT-08 | Advanced analytics | Revenue and demand reports. | Admin | Data warehouse | **P3** |
 | FUT-09 | External railway integration | Connect to official systems. | All | Legal/API access | **P3** |
-| FUT-10 | Multiple named passengers per booking | Support group tickets. | Passenger | Booking model redesign | **P3** |
+| FUT-10 | Group booking enhancements beyond one-per-seat | Support additional group-booking features (e.g., saved passenger sets, mixed contact rules). | Passenger | Booking model redesign | **P3** |
 | FUT-11 | Staff-assisted booking creation | Let staff book at a counter. | Operator, Admin | RBAC/payment redesign | **P3** |
 
 ---
@@ -125,7 +125,7 @@ None of these may be started before MVP sign-off.
 | Trains | 10 |
 | Scheduled trips | 30 |
 | Seats per trip | Exactly 100 |
-| Named passengers per booking | Exactly 1 |
+| Named passengers per booking | One per selected seat |
 | Demo users | 3 roles |
 | Search response | ≤ 2 seconds |
 | Hold commit | ≤ 1 second |
@@ -179,7 +179,7 @@ None of these may be started before MVP sign-off.
 | IPN validation via Order Validation API | Never trust return URLs. | P0 |
 | `val_id` deduplication | Avoid duplicate confirmation/email. | P0 |
 | Amount/tran_id/currency match | Prevent forged or mismatched payment. | P0 |
-| Minimal personal data | One named passenger's name, email, phone, optional ID last four digits. | P0 |
+| Minimal personal data | Booking contact details and passenger details per seat (name, age, gender, optional ID type + last 4 digits only). | P0 |
 | No card fields in app | SSLCommerz hosts the payment form. | P0 |
 | Fictional-data banner and README note | Avoid implying real tickets. | P0 |
 | State-change logs | Reconstruct actor, action, entity, time. | P0 |
@@ -213,7 +213,7 @@ None of these may be started before MVP sign-off.
 | 10-minute server hold | Limit abandoned inventory. | Browser clock change does not extend. |
 | Hold-ID-scoped release | Stale cleanup cannot steal seats. | Delayed cleanup test. |
 | Lazy cleanup | Works on Vercel without worker. | Expired hold released on next API call. |
-| One named passenger | One ticket per booking. | Ticket/email show one name. |
+| One passenger per selected seat | Each seat has an assigned passenger. | Ticket/email show each passenger with assigned seat. |
 | Buyer may differ from passenger | Passenger can buy for someone else. | Buyer id and passenger name stored separately. |
 | IPN + validation confirmation | Backend controls truth. | Return URL alone does not confirm. |
 | Separate statuses | Explain pending/failed cases. | `pending/pending`, `confirmed/succeeded`. |

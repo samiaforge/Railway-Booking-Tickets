@@ -140,13 +140,14 @@ No token is required. These endpoints are read-only.
 ### 4.2 Passenger booking and payment flow
 
 ```text
-1. Next.js client → POST /api/auth/sign-in/email
-2. Next.js client → GET  /api/auth/token
-3. Next.js client → POST /api/bookings/hold { tripId, seatNumbers, passengerInfo }
+1. Next.js client -> POST /api/auth/sign-in/email
+2. Next.js client -> GET  /api/auth/token
+3. Next.js client -> POST /api/bookings/hold { tripId, seatNumbers, contactEmail, contactPhone, passengers[] }
        backend:
          - lazy-expire old holds
          - atomically hold all requested seats
-         - insert hold + pending booking with one named passenger
+         - validate one passenger per selected seat (name/age/gender, optional ID type/last4)
+         - insert hold + pending booking with passenger assignments
 4. Next.js client → POST /api/payments/checkout-session { bookingId }
        backend:
          - lazy-expire again

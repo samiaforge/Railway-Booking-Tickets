@@ -526,7 +526,7 @@ Validation rules:
 
 ### 6.1 `bookings`
 
-Purpose: pending or confirmed bookings with passenger, journey, fare, status, email, and confirmation ownership fields.
+Purpose: pending or confirmed bookings with passenger assignments, journey, fare, status, email, and confirmation ownership fields.
 
 | Field | BSON type | Required | Notes |
 | --- | --- | --- | --- |
@@ -535,15 +535,20 @@ Purpose: pending or confirmed bookings with passenger, journey, fare, status, em
 | `tripId` | ObjectId | Yes | Booked trip. |
 | `holdId` | ObjectId | Yes | Unique source hold. |
 | `bookingReference` | String or null | Yes | Unique once assigned; null until confirmed. |
-| `passengerName` | String | Yes | Required named passenger; may differ from buyer. |
-| `contactEmail` | String | Yes | Confirmation email target. |
-| `contactPhone` | String | Yes | Contact number. |
-| `idLast4` | String or null | Yes | Optional last four digits only. |
+| `contactEmail` | String | Yes | Booking contact / confirmation email target. |
+| `contactPhone` | String | Yes | Booking contact number. |
+| `passengers` | Array | Yes | One passenger assignment per selected seat. |
+| `passengers[].seatNumber` | Number | Yes | Seat number assigned to this passenger; must match one value in `seatNumbers`. |
+| `passengers[].name` | String | Yes | Passenger full name (trimmed, non-empty). |
+| `passengers[].age` | Number (integer) | Yes | Passenger age (1-120). |
+| `passengers[].gender` | String | Yes | `female`, `male`, or `other`. |
+| `passengers[].idType` | String or null | Yes | Optional ID type: `nid`, `birth_registration`, or `null`. |
+| `passengers[].idLast4` | String or null | Yes | Optional last four digits only; `null` when not provided. |
 | `boardingStationId` | ObjectId | Yes | Origin station. |
 | `destinationStationId` | ObjectId | Yes | Destination station. |
 | `boardingStationName` | String | Yes | Snapshot of boarding station name. |
 | `destinationStationName` | String | Yes | Snapshot of destination station name. |
-| `seatNumbers` | Array of Number | Yes | Selected seats. |
+| `seatNumbers` | Array of Number | Yes | Selected seats (sorted, unique). |
 | `fare` | Embedded document | Yes | `{ amountMinor, currency }` copied from `trips.fare` at hold creation. |
 | `fare.amountMinor` | Number (integer) | Yes | Positive integer per-seat fare in poisha. |
 | `fare.currency` | String | Yes | Fixed value `BDT`. |
@@ -580,10 +585,26 @@ Example:
   tripId: ObjectId("671a00000000000000000050"),
   holdId: ObjectId("671a00000000000000000060"),
   bookingReference: null,
-  passengerName: "Jahanara Begum",
   contactEmail: "jahanara@example.test",
   contactPhone: "+8801700000000",
-  idLast4: null,
+  passengers: [
+    {
+      seatNumber: 12,
+      name: "Jahanara Begum",
+      age: 34,
+      gender: "female",
+      idType: "nid",
+      idLast4: "1234"
+    },
+    {
+      seatNumber: 13,
+      name: "Rahim Uddin",
+      age: 40,
+      gender: "male",
+      idType: null,
+      idLast4: null
+    }
+  ],
   boardingStationId: ObjectId("671a00000000000000000010"),
   destinationStationId: ObjectId("671a00000000000000000011"),
   boardingStationName: "Dhaka Central (Fictional)",
@@ -621,8 +642,13 @@ Example:
 
 Validation rules:
 
-- One booking has exactly one named passenger.
-- Buyer and named passenger may differ.
+- One booking has one passenger per selected seat; each selected seat is assigned to exactly one passenger.
+- `passengers[].seatNumber` values must match `seatNumbers` exactly (same values, no duplicates, no extras); `seatNumbers` remains the sorted canonical seat list.
+- `passengers[].name` is required and trimmed.
+- `passengers[].age` is a required integer in the range 1-120.
+- `passengers[].gender` is `female`, `male`, or `other`.
+- `passengers[].idType` is optional (`nid` or `birth_registration`) and `passengers[].idLast4` is optional last four digits only; no full ID number is stored.
+- Buyer and passengers may differ; contact email/phone are stored at booking level.
 - One selected seat list belongs to one hold.
 - `boardingStationId` must equal `trips.originStationId` and `destinationStationId` must equal `trips.destinationStationId`; the name snapshots come from those referenced stations.
 - No cancellation, amendment, or refund fields exist.

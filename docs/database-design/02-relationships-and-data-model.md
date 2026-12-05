@@ -61,7 +61,8 @@ Routes are retained as an ordered station catalogue and are not directly linked 
 
 - `holds.userId` is the Better Auth user ID string of the buyer.
 - `bookings.userId` is the same buyer ID.
-- The named passenger is **not** a user reference. `bookings.passengerName` is the single named passenger and may differ from the buyer.
+- Passengers are **not** user references. `bookings.passengers[]` stores one passenger assignment per selected seat (name, age, gender, optional ID type/last4) and may represent people different from the buyer.
+- Booking contact details (`contactEmail`, `contactPhone`) are stored at booking level.
 - Passenger history is queried by `bookings.userId`.
 
 Rules:
@@ -139,7 +140,8 @@ When a seat becomes booked, `holdId` is cleared and `bookingId` is set.
 | Data | Decision | Reason |
 | --- | --- | --- |
 | Route stops | Embedded in `routes.stops` | Small ordered list always read with route |
-| Seat numbers in hold/booking | Embedded array | Short list chosen by passenger |
+| Seat numbers in hold/booking | Embedded array | Short sorted list chosen by passenger |
+| Passenger assignments in booking | Embedded array of objects | Small list (one per selected seat), always read with booking |
 | Fare snapshot on trip/booking | Embedded document `{ amountMinor, currency }` | Protects history from later fare edits |
 | Station endpoints on trip | ObjectId references plus readable strings | Supports endpoint-based search and stable display |
 | Station name snapshot on booking | Embedded scalar | Stable ticket display |
@@ -157,7 +159,7 @@ Public search
   → passenger selects available seats
   → login check
   → hold creation
-  → named passenger details saved
+  → passenger details saved (one passenger per selected seat)
   → pending booking created
   → SSLCommerz checkout session created
   → backend IPN received

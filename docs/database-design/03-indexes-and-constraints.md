@@ -193,12 +193,15 @@ The approved design uses unique partial indexes for `{ bookingReference: 1 }` on
 
 - `userId` is the buyer user ID string.
 - `holdId` is unique and references the source hold.
-- One booking has exactly one named passenger; `passengerName` is required and may differ from `userId`.
+- One booking has one passenger per selected seat; each `passengers[].seatNumber` matches `seatNumbers` exactly (same set, no duplicates, no extras).
+- `passengers[].name` is required and trimmed; `age` is an integer 1-120; `gender` is `female`, `male`, or `other`.
+- `passengers[].idType` is optional (`nid` or `birth_registration`) and `passengers[].idLast4` is optional last four digits only; no full ID number is stored.
+- Buyer and passengers may differ; `contactEmail` and `contactPhone` are booking-level contact fields.
 - `boardingStationId` and `destinationStationId` equal `trips.originStationId` and `trips.destinationStationId`.
 - `boardingStationName` and `destinationStationName` are snapshots from the referenced stations.
-- `seatNumbers` matches `holds.seatNumbers`.
+- `seatNumbers` is the sorted canonical seat list and matches `holds.seatNumbers`.
 - `fare` is the `{ amountMinor, currency }` snapshot from the trip; `fare.amountMinor` is in poisha and `fare.currency` is `BDT`.
-- `totalFareMinor` must equal `fare.amountMinor Ã— seatNumbers.length`.
+- `totalFareMinor` must equal `fare.amountMinor × seatNumbers.length`.
 - `totalPaidMinor` is null until validated success, then stores the validated integer poisha amount.
 - `bookingStatus` is `pending_payment`, `confirming`, `confirmed`, `failed`, `cancelled`, or `expired`.
 - `paymentStatus` is `pending`, `succeeded`, `failed`, `cancelled`, `expired`, or `succeeded_unfulfilled`.
@@ -209,7 +212,6 @@ The approved design uses unique partial indexes for `{ bookingReference: 1 }` on
 - Confirmation token and lease are retained after `confirmed` until final cleanup, then cleared.
 - Email retries use bounded scalar counters; no `emailAttempts` array exists.
 - No cancellation, amendment, refund, capacity, class, quota, RAC, or waitlist field exists.
-
 ### 5.10 `payments`
 
 - `provider` is always `sslcommerz`.

@@ -1,4 +1,4 @@
-import { ObjectId } from "mongodb";
+﻿import { ObjectId } from "mongodb";
 import { db } from "../../config/db.ts";
 
 export type HoldStatus = "active" | "confirmed" | "expired" | "released";
@@ -23,6 +23,18 @@ export type EmailStatus = "not_sent" | "sending" | "sent" | "failed";
 
 export type ConfirmationPhase = "idle" | "confirming" | "post_booking" | "completed";
 
+export type PassengerGender = "female" | "male" | "other";
+export type PassengerIdType = "nid" | "birth_registration";
+
+export interface BookingPassenger {
+  seatNumber: number;
+  name: string;
+  age: number;
+  gender: PassengerGender;
+  idType: PassengerIdType | null;
+  idLast4: string | null;
+}
+
 export interface HoldDocument {
   _id?: ObjectId;
   userId: string;
@@ -43,10 +55,9 @@ export interface BookingDocument {
   tripId: ObjectId;
   holdId: ObjectId;
   bookingReference: string | null;
-  passengerName: string;
   contactEmail: string;
   contactPhone: string;
-  idLast4: string | null;
+  passengers: BookingPassenger[];
   boardingStationId: ObjectId;
   destinationStationId: ObjectId;
   boardingStationName: string;

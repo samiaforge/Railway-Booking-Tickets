@@ -65,7 +65,14 @@ If every update succeeds, insert:
 - one `holds` document with `_id = holdId`, `expiresAt = now + 10 minutes`, `status: "active"`;
 - one `bookings` document with `holdId = holdId`, `bookingStatus: "pending_payment"`, `paymentStatus: "pending"`.
 
-Before writing the booking, the backend validates that the requested `boardingStationId` and `destinationStationId` equal `trips.originStationId` and `trips.destinationStationId`. It copies `trips.fare` into `bookings.fare` and computes `totalFareMinor = fare.amountMinor Ã— seatNumbers.length` using integer arithmetic. These values are never accepted from the browser.
+Before writing the booking, the backend validates:
+
+- `passengers` contains exactly one passenger per selected seat; each `passengers[].seatNumber` matches `seatNumbers` exactly (same set, no duplicates, no extras).
+- each passenger has required `name`, `age` (integer, 1-120), `gender` (`female|male|other`), and optional `idType` (`nid|birth_registration|null`) + `idLast4` (last 4 digits only, or null). No full ID number is accepted.
+- booking contact fields (`contactEmail`, `contactPhone`) are present.
+- the requested `boardingStationId` and `destinationStationId` equal `trips.originStationId` and `trips.destinationStationId`.
+
+It copies `trips.fare` into `bookings.fare` and computes `totalFareMinor = fare.amountMinor × seatNumbers.length` using integer arithmetic. Fare, station snapshots, totals, and ownership are never accepted from the browser.
 
 If any seat update fails or is skipped, release only the seats that carry this new `holdId`:
 

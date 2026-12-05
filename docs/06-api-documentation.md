@@ -303,12 +303,26 @@ Request:
 {
   "tripId": "trip-id",
   "seatNumbers": [12, 13],
-  "passengerInfo": {
-    "name": "Sadia Demo",
-    "contactEmail": "sadia@example.test",
-    "contactPhone": "+8801700000000",
-    "idLast4": "1234"
-  }
+  "contactEmail": "sadia@example.test",
+  "contactPhone": "+8801700000000",
+  "passengers": [
+    {
+      "seatNumber": 12,
+      "name": "Sadia Demo",
+      "age": 28,
+      "gender": "female",
+      "idType": "nid",
+      "idLast4": "1234"
+    },
+    {
+      "seatNumber": 13,
+      "name": "Rafi Demo",
+      "age": 31,
+      "gender": "male",
+      "idType": null,
+      "idLast4": null
+    }
+  ]
 }
 ```
 
@@ -328,8 +342,10 @@ Response `201`:
 
 Rules:
 
-- `passengerInfo.name` is required and is the single named passenger on the ticket.
-- The logged-in account is the buyer and may differ from the named passenger.
+- One passenger is required per selected seat; each `passengers[].seatNumber` must match the selected `seatNumbers` exactly (same set, no duplicates, no extras).
+- Each passenger requires `name`, `age` (integer, 1-120), and `gender` (`female` | `male` | `other`). `idType` (`nid` | `birth_registration`) and `idLast4` (last 4 digits only) are optional.
+- Contact email/phone are booking-level fields (used for confirmation/notifications).
+- The logged-in account is the buyer and may differ from passengers.
 - Seat numbers are sorted by backend.
 - All requested seats are held or none are held.
 - Lazy expiry runs first.
@@ -344,7 +360,7 @@ Access: P/O/A
 
 | User | Behaviour |
 | --- | --- |
-| P | Only own bookings, newest first, with reference, train details, named passenger, seats, total paid, and status. |
+| P | Only own bookings, newest first, with reference, train details, passengers (one per seat), seats, total paid, and status. |
 | O/A | All bookings; optional `?tripId=` filter. Read-only. |
 
 ### GET `/api/bookings/:reference`
@@ -367,7 +383,12 @@ Response for confirmed booking:
   "journeyDate": "2026-12-05",
   "origin": "DKA",
   "destination": "CTG",
-  "passengerName": "Sadia Demo",
+  "contactEmail": "sadia@example.test",
+  "contactPhone": "+8801700000000",
+  "passengers": [
+    { "seatNumber": 12, "name": "Sadia Demo", "age": 28, "gender": "female", "idType": "nid", "idLast4": "1234" },
+    { "seatNumber": 13, "name": "Rafi Demo", "age": 31, "gender": "male", "idType": null, "idLast4": null }
+  ],
   "seatNumbers": [12, 13],
   "fareBdt": 620,
   "totalPaidBdt": 620,
@@ -410,7 +431,7 @@ Backend behaviour:
 - Generates a unique `tranId` and stores `sessionKey`.
 - Sets `success_url`, `fail_url`, `cancel_url`, and `ipn_url` to backend routes.
 - Passes `value_a = bookingId` for correlation.
-- Sends only minimal customer fields: named passenger, contact email, phone, city/country `Bangladesh`.
+- Sends only minimal customer fields: primary passenger name (first by seat number), booking contact email, contact phone, city/country `Bangladesh`.
 - Refuses if hold expired.
 - Accepts no card fields and no client-supplied amount.
 

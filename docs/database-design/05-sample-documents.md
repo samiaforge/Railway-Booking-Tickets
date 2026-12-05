@@ -318,10 +318,26 @@ This snapshot shows the state after a validated IPN has inserted the notificatio
   tripId: ObjectId("671a00000000000000000050"),
   holdId: ObjectId("671a00000000000000000060"),
   bookingReference: null,
-  passengerName: "Jahanara Begum",
   contactEmail: "jahanara@example.test",
   contactPhone: "+8801700000000",
-  idLast4: null,
+  passengers: [
+    {
+      seatNumber: 12,
+      name: "Jahanara Begum",
+      age: 34,
+      gender: "female",
+      idType: "nid",
+      idLast4: "1234"
+    },
+    {
+      seatNumber: 13,
+      name: "Rahim Uddin",
+      age: 40,
+      gender: "male",
+      idType: null,
+      idLast4: null
+    }
+  ],
   boardingStationId: ObjectId("671a00000000000000000010"),
   destinationStationId: ObjectId("671a00000000000000000011"),
   boardingStationName: "Dhaka Central (Fictional)",
@@ -474,10 +490,26 @@ The confirmation fields are cleared only after final cleanup. The historical `co
   tripId: ObjectId("671a00000000000000000050"),
   holdId: ObjectId("671a00000000000000000060"),
   bookingReference: "RWL7K2",
-  passengerName: "Jahanara Begum",
   contactEmail: "jahanara@example.test",
   contactPhone: "+8801700000000",
-  idLast4: null,
+  passengers: [
+    {
+      seatNumber: 12,
+      name: "Jahanara Begum",
+      age: 34,
+      gender: "female",
+      idType: "nid",
+      idLast4: "1234"
+    },
+    {
+      seatNumber: 13,
+      name: "Rahim Uddin",
+      age: 40,
+      gender: "male",
+      idType: null,
+      idLast4: null
+    }
+  ],
   boardingStationId: ObjectId("671a00000000000000000010"),
   destinationStationId: ObjectId("671a00000000000000000011"),
   boardingStationName: "Dhaka Central (Fictional)",

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 
 import { BookingProgress } from "@/components/booking/BookingProgress";
@@ -24,6 +24,7 @@ type SeatSelectionData = {
 
 export default function TripSeatsPage() {
   const params = useParams<{ tripId: string }>();
+  const router = useRouter();
   const tripId = params.tripId;
 
   const [trip, setTrip] = React.useState<Trip | null>(null);
@@ -114,6 +115,12 @@ export default function TripSeatsPage() {
     });
   }
 
+  function handleContinue() {
+    if (selectedSeatNumbers.length === 0) return;
+    const seatsParam = selectedSeatNumbers.join(",");
+    router.push(`/trips/${tripId}/passengers?seats=${encodeURIComponent(seatsParam)}`);
+  }
+
   let content: React.ReactNode;
 
   if (isLoading) {
@@ -182,6 +189,7 @@ export default function TripSeatsPage() {
           <BookingSummary
             fareAmountMinor={trip.fare.amountMinor}
             selectedSeatNumbers={selectedSeatNumbers}
+            onContinue={handleContinue}
           />
         </div>
       </div>

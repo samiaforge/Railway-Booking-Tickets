@@ -109,7 +109,7 @@ This SRS defines a deliberately small system that solves those problems with one
 | FR-038 [E] | Editing a train's fare shall affect only trips generated afterwards. **Acceptance:** An existing trip keeps its original `fareBdt` snapshot. |
 | FR-039 [E] | Train identity shall be stored separately from scheduled trips. **Acceptance:** Editing a train name or fare does not rewrite existing trip facts. |
 
-### 3.4 Seat selection, named passenger, hold, and booking
+### 3.4 Seat selection, passenger details, hold, and booking
 
 | ID | Requirement and acceptance |
 | --- | --- |
@@ -124,9 +124,10 @@ This SRS defines a deliberately small system that solves those problems with one
 | FR-048 [E] | The system shall create a pending booking linked to the hold and the logged-in account. **Acceptance:** The booking has `bookingStatus: pending_payment` and `paymentStatus: pending`. |
 | FR-049 [E] | There shall be no lifetime booking limit beyond seat availability. **Acceptance:** A Passenger with 10 confirmed bookings can still book another trip if seats are available. |
 | FR-050 [E] | The system shall not auto-assign seats. **Acceptance:** Every confirmed booking contains only seat numbers the Passenger selected. |
-| FR-051 [E] | Every booking shall require exactly one named passenger. **Acceptance:** A hold request with an empty `passengerName` is rejected. |
-| FR-052 [E] | A Passenger may buy a ticket for another person. **Acceptance:** Buyer account id and named passenger are stored separately; the ticket shows the entered passenger name. |
-| FR-053 [E] | The booking form shall collect only passenger name, contact email, contact phone, and optional ID last four digits. **Acceptance:** No full ID number, date of birth, age, or gender field exists. |
+| FR-051 [E] | Every booking shall require exactly one passenger per selected seat. **Acceptance:** A hold request with missing passenger details or a seat/passenger mismatch is rejected. |
+| FR-052 [E] | A Passenger may buy tickets for other people. **Acceptance:** Buyer account id and passenger assignments are stored separately; the ticket shows the entered passenger names and seat assignments. |
+| FR-053 [E] | The booking form shall collect booking contact email/phone and, for each selected seat, passenger name, age, gender, and optional ID type (
+id/irth_registration) plus last 4 digits only. **Acceptance:** No full ID number or date of birth field exists. |
 | FR-054 [E] | Staff shall not manually create or amend bookings. **Acceptance:** No staff booking form or write endpoint exists; staff views are read-only. |
 
 ### 3.5 Temporary hold expiry
@@ -161,13 +162,13 @@ This SRS defines a deliberately small system that solves those problems with one
 | ID | Requirement and acceptance |
 | --- | --- |
 | FR-080 [E] | The backend shall generate a unique uppercase alphanumeric booking reference only after validated payment. **Acceptance:** Every confirmed booking has one reference and no duplicate exists. |
-| FR-081 [E] | The digital ticket shall show reference, status, train number/name, BD journey date and times, origin, destination, the one named passenger, contact details, seat numbers, fare, total paid, and payment status. **Acceptance:** All fields are present immediately after confirmation. |
-| FR-082 [E] | Passenger history shall show booking reference, train details, named passenger, seat numbers, total paid, and confirmation status, newest first. **Acceptance:** A Passenger sees only their own bookings. |
+| FR-081 [E] | The digital ticket shall show reference, status, train number/name, BD journey date and times, origin, destination, contact details, passengers (one per seat with name/age/gender and optional ID info), seat numbers, fare, total paid, and payment status. **Acceptance:** All fields are present immediately after confirmation. |
+| FR-082 [E] | Passenger history shall show booking reference, train details, passengers/seats, total paid, and confirmation status, newest first. **Acceptance:** A Passenger sees only their own bookings. |
 | FR-083 [E] | A Passenger shall not open another user's booking by guessing a reference. **Acceptance:** The request returns `404 NOT_FOUND`. |
 | FR-084 [E] | Operator and Admin shall view bookings read-only, with an optional trip filter; Admin also sees exceptions. **Acceptance:** Neither role can edit, create, cancel, or refund a booking. |
-| FR-085 [E] | After confirmation, the backend shall send one email via SMTP using credentials from environment variables. **Acceptance:** The email contains reference, train details, the named passenger, seat numbers, and total paid. |
+| FR-085 [E] | After confirmation, the backend shall send one email via SMTP using credentials from environment variables. **Acceptance:** The email contains reference, train details, passengers with assigned seats, seat numbers, and total paid. |
 | FR-086 [E] | The email attempt result shall be recorded on the booking. **Acceptance:** `emailStatus` is `sent` or `failed`; booking status remains `confirmed` if email fails. |
-| FR-087 [E] | Each booking email shall contain only one named passenger because each booking contains one ticket. **Acceptance:** No multi-passenger table appears in the email. |
+| FR-087 [E] | Each booking email shall list all passengers for the booking, one per selected seat. **Acceptance:** The email shows each passenger with their assigned seat number. |
 | FR-088 [E] | The UI shall show a persistent fictional-data banner. **Acceptance:** The banner is visible on public and authenticated pages. |
 
 ### 3.8 Error handling and testing
@@ -192,7 +193,7 @@ This SRS defines a deliberately small system that solves those problems with one
 | NFR-005 [E] | Passwords shall be handled only by Better Auth. **Acceptance:** Database inspection shows no plaintext password field. |
 | NFR-006 [E] | JWT verification shall use Better Auth JWKS and configured issuer/audience. **Acceptance:** Tokens from another app are rejected. |
 | NFR-007 [E] | No card number, CVV, bank detail, or payment credential shall be collected or stored by the app. **Acceptance:** No such field exists in the database or React forms. |
-| NFR-008 [E] | Personal data shall be limited to account name/email and one named passenger's name, email, phone, and optional ID last four digits. **Acceptance:** No full ID number or date of birth is stored. |
+| NFR-008 [E] | Personal data shall be limited to account name/email, booking contact email/phone, and each passenger's name, age, gender, optional ID type, and optional last 4 ID digits. **Acceptance:** No full ID number or date of birth is stored. |
 | NFR-009 [E] | Secrets shall be supplied only through environment variables. **Acceptance:** A repository scan finds no real key, password, store password, or connection string. |
 | NFR-010 [E] | The app shall work at 1366×768 desktop and 375 px mobile widths without horizontal scrolling. **Acceptance:** Manual check on both widths. |
 | NFR-011 [E] | The backend shall be deployed as a Vercel Function-compatible Express app. **Acceptance:** `/api/health` and `/api/auth/ok` respond on the deployed URL. |
@@ -238,7 +239,7 @@ This SRS defines a deliberately small system that solves those problems with one
 | ASC-08 | Email delivery uses SMTP credentials from environment variables; local development may use a test inbox. |
 | ASC-09 | Better Auth's normal session cookie remains primary; the JWT plugin supplies tokens for Express API calls. |
 | ASC-10 | Atlas M0 does not support multi-document transactions, so seat safety uses atomic single-document updates. |
-| ASC-11 | One booking contains exactly one named passenger; the logged-in buyer may be a different person. |
+| ASC-11 | One booking contains one passenger per selected seat; the logged-in buyer may be a different person from the passengers. |
 | ASC-12 | Country context is Bangladesh: BDT currency, English UI copy, and `Asia/Dhaka` train times. |
 
 ### 6.2 Limitations
@@ -282,7 +283,7 @@ This SRS defines a deliberately small system that solves those problems with one
 | BR-018 | Email is sent only after confirmation. **Acceptance:** Failed, cancelled, or expired bookings send no email. |
 | BR-019 | Fare is fixed per train and snapshotted to trip and booking. **Acceptance:** No fare variation by route, distance, date, or passenger type exists. |
 | BR-020 | Capacity is always 100 per trip and cannot be edited. **Acceptance:** No capacity field exists. |
-| BR-021 | One booking has exactly one named passenger, who may differ from the buyer account. **Acceptance:** Ticket and email show that one name. |
+| BR-021 | One booking has one passenger per selected seat; passengers may differ from the buyer account. **Acceptance:** Ticket and email show each passenger with the assigned seat. |
 | BR-022 | Search and seat viewing are public; booking actions require login. **Acceptance:** Anonymous hold returns `401`. |
 
 ---
@@ -333,7 +334,7 @@ This SRS defines a deliberately small system that solves those problems with one
 1. Register with email/password; role becomes `passenger`.
 2. Log in and obtain the Better Auth session plus JWT.
 3. Select one or more available seats.
-4. Enter the named passenger's details; the account holder may be a different person.
+4. Enter passenger details (one per selected seat) and booking contact details; the account holder may be a different person.
 5. Hold seats; backend atomically holds them for 10 minutes.
 6. Click **Pay with SSLCommerz**; backend creates a sandbox session.
 7. Complete or cancel/fail payment on the SSLCommerz-hosted page.
@@ -369,7 +370,7 @@ All FR-001 to FR-093, NFR-001 to NFR-016, BR-001 to BR-022, and ERR-001 to ERR-0
 
 ### 10.2 Explicitly excluded
 
-Cancellation, refunds, waitlists, RAC, seat classes, automatic seat assignment, advanced seat maps, coach layouts, partial cancellation, real-time tracking, quotas, mobile apps, advanced analytics, external railway integration, live SSLCommerz credentials, real money, staff-created bookings, and multiple named passengers per booking.
+Cancellation, refunds, waitlists, RAC, seat classes, automatic seat assignment, advanced seat maps, coach layouts, partial cancellation, real-time tracking, quotas, mobile apps, advanced analytics, external railway integration, live SSLCommerz credentials, real money, staff-created bookings, and group-booking features beyond one passenger per selected seat.
 
 ### 10.3 Future work requires a new SRS change request
 

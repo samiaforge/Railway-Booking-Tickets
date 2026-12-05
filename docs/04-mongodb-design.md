@@ -241,11 +241,10 @@ Indexes:
 | `userId` | string | Buyer/account owner from Better Auth session. |
 | `tripId` | ObjectId | Booked trip. |
 | `holdId` | ObjectId | Source hold. |
-| `bookingReference` | string or null | Unique uppercase reference; null until confirmed. |
-| `passengerName` | string | **Required named passenger**, may differ from buyer. |
-| `contactEmail` | string | Confirmation email target. |
-| `contactPhone` | string | Contact number. |
-| `idLast4` | string or null | Optional last four digits only. |
+| ookingReference | string or null | Unique uppercase reference; null until confirmed. |
+| contactEmail | string | Booking contact / confirmation email target. |
+| contactPhone | string | Booking contact number. |
+| passengers | array | One passenger per selected seat: { seatNumber, name, age, gender, idType, idLast4 }. |
 | `boardingStationId` | ObjectId | Origin from search. |
 | `destinationStationId` | ObjectId | Destination from search. |
 | `seatNumbers` | array | Selected seats. |
@@ -261,9 +260,9 @@ Indexes:
 
 Rules:
 
-- One booking has exactly one named passenger.
-- Buyer and named passenger may be different people.
-- Passenger history filters by `userId`.
+- One booking has one passenger per selected seat; passengers[].seatNumber matches seatNumbers.
+- Buyer and passengers may be different people.
+- Passenger history filters by userId.
 - Operator/Admin views are read-only.
 - No cancellation or amendment fields exist.
 
