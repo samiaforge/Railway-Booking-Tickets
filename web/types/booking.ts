@@ -44,3 +44,40 @@ export type HoldResponse = {
   paymentStatus: PaymentStatus;
   expiresAt: string;
 };
+
+export type BookingDetail = {
+  bookingId: string;
+  bookingReference: string | null;
+  bookingStatus: BookingStatus;
+  paymentStatus: PaymentStatus;
+  tripId: string;
+  trainNumber: string;
+  trainName: string;
+  journeyDate: string;
+  origin: {
+    name: string;
+    code: string;
+  };
+  destination: {
+    name: string;
+    code: string;
+  };
+  departureTime: string;
+  arrivalTime: string;
+  arrivalDayOffset: number;
+  durationMinutes: number;
+  contactEmail: string;
+  contactPhone: string;
+  passengers: HoldPassenger[];
+  seatNumbers: number[];
+  fare: {
+    amountMinor: number;
+    currency: "BDT";
+  };
+  totalFareMinor: number;
+  expiresAt: string | null;
+};
+
+export type CheckoutSessionResponse = {
+  gatewayUrl: string;
+};

@@ -3,7 +3,19 @@ import { formatBdt, formatDuration, formatJourneyDate } from "@/lib/trip-utils";
 import type { Trip } from "@/types/trip";
 
 type TripJourneySummaryProps = {
-  trip: Trip;
+  trip: Pick<
+    Trip,
+    | "trainNumber"
+    | "trainName"
+    | "origin"
+    | "destination"
+    | "journeyDate"
+    | "departureTime"
+    | "arrivalTime"
+    | "arrivalDayOffset"
+    | "durationMinutes"
+    | "fare"
+  >;
 };
 
 export function TripJourneySummary({ trip }: TripJourneySummaryProps) {

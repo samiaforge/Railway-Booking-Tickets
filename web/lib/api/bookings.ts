@@ -1,4 +1,9 @@
-import type { HoldRequest, HoldResponse } from "@/types/booking";
+import type {
+  BookingDetail,
+  CheckoutSessionResponse,
+  HoldRequest,
+  HoldResponse,
+} from "@/types/booking";
 
 type ApiErrorBody = {
   error?: {
@@ -57,4 +62,43 @@ export async function createHold(input: HoldRequest): Promise<HoldResponse> {
   }
 
   return (await response.json()) as HoldResponse;
+}
+
+export async function getBookingById(bookingId: string): Promise<BookingDetail> {
+  const headers = await getAuthHeaders();
+  const response = await fetch(
+    `${API_URL}/api/v1/bookings/${encodeURIComponent(bookingId)}`,
+    {
+      headers,
+      cache: "no-store",
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, "Booking could not be loaded."));
+  }
+
+  return (await response.json()) as BookingDetail;
+}
+
+export async function startCheckout(bookingId: string): Promise<CheckoutSessionResponse> {
+  void bookingId;
+  const headers = await getAuthHeaders();
+  const response = await fetch(`${API_URL}/api/v1/payments/init`, {
+    method: "GET",
+    headers,
+  });
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, "Payment could not be started."));
+  }
+
+  const data = (await response.json()) as { url?: string; gatewayUrl?: string };
+  const gatewayUrl = data.gatewayUrl ?? data.url;
+
+  if (!gatewayUrl) {
+    throw new Error("Payment could not be started.");
+  }
+
+  return { gatewayUrl };
 }

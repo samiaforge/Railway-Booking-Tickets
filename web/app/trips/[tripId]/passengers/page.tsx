@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { BookingProgress } from "@/components/booking/BookingProgress";
@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { createHold } from "@/lib/api/bookings";
 import { getTripById } from "@/lib/api/trips";
 import { formatBdt } from "@/lib/trip-utils";
-import type { HoldPassenger, HoldResponse, PassengerGender, PassengerIdType } from "@/types/booking";
+import type { HoldPassenger, PassengerGender, PassengerIdType } from "@/types/booking";
 import type { Trip } from "@/types/trip";
 
 type PassengerForm = {
@@ -54,6 +54,7 @@ function TripPassengersForm({
   tripId: string;
   seatNumbers: number[];
 }) {
+  const router = useRouter();
   const [trip, setTrip] = React.useState<Trip | null>(null);
   const [isLoadingTrip, setIsLoadingTrip] = React.useState(true);
   const [tripError, setTripError] = React.useState("");
@@ -66,7 +67,6 @@ function TripPassengersForm({
 
   const [submitError, setSubmitError] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [hold, setHold] = React.useState<HoldResponse | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -142,7 +142,9 @@ function TripPassengersForm({
         contactPhone: contactPhone.trim(),
         passengers: payloadPassengers,
       });
-      setHold(result);
+      router.replace(
+        `/trips/${tripId}/payment?bookingId=${encodeURIComponent(result.bookingId)}`,
+      );
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Could not hold seats.");
     } finally {
@@ -198,33 +200,6 @@ function TripPassengersForm({
             <CardContent>
               <p className="text-sm font-medium text-signal-navy">Could not load trip</p>
               <p className="mt-1 text-sm text-muted">{tripError || "Trip could not be loaded."}</p>
-            </CardContent>
-          </Card>
-        ) : hold ? (
-          <Card className="mt-6 border-[#2D6A4F]/30 bg-[#f2f8f5]">
-            <CardContent className="pt-5">
-              <h2 className="text-base font-semibold text-signal-navy">Seats held</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                Your hold was created. Payment step will be connected next.
-              </p>
-              <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-[#61747B]">Booking ID</dt>
-                  <dd className="font-mono text-signal-navy">{hold.bookingId}</dd>
-                </div>
-                <div>
-                  <dt className="text-[#61747B]">Hold expires</dt>
-                  <dd className="font-mono text-signal-navy">{new Date(hold.expiresAt).toLocaleString()}</dd>
-                </div>
-                <div>
-                  <dt className="text-[#61747B]">Seats</dt>
-                  <dd className="font-mono text-signal-navy">{hold.seatNumbers.join(", ")}</dd>
-                </div>
-                <div>
-                  <dt className="text-[#61747B]">Total</dt>
-                  <dd className="font-mono text-signal-navy">{formatBdt(hold.fareBdt * hold.seatNumbers.length)}</dd>
-                </div>
-              </dl>
             </CardContent>
           </Card>
         ) : (

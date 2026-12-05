@@ -1,5 +1,7 @@
 ﻿import { ObjectId } from "mongodb";
+import { db } from "../../config/db.ts";
 import { runLazyExpiry } from "../../lib/lazy-expiry.ts";
+import { trainCollection } from "../train/train.model.ts";
 import { tripCollection, tripSeatCollection } from "../trip/trip.model.ts";
 import {
   bookingsCollection,
@@ -36,7 +38,37 @@ export type HoldResult = {
   expiresAt: string;
 };
 
-export class HoldError extends Error {
+export type BookingReview = {
+  bookingId: string;
+  bookingReference: string | null;
+  bookingStatus: BookingDocument["bookingStatus"];
+  paymentStatus: BookingDocument["paymentStatus"];
+  tripId: string;
+  trainNumber: string;
+  trainName: string;
+  journeyDate: string;
+  origin: {
+    name: string;
+    code: string;
+  };
+  destination: {
+    name: string;
+    code: string;
+  };
+  departureTime: string;
+  arrivalTime: string;
+  arrivalDayOffset: number;
+  durationMinutes: number;
+  contactEmail: string;
+  contactPhone: string;
+  passengers: BookingPassenger[];
+  seatNumbers: number[];
+  fare: BookingDocument["fare"];
+  totalFareMinor: number;
+  expiresAt: string | null;
+};
+
+export class BookingError extends Error {
   code: string;
   status: number;
 
@@ -47,7 +79,38 @@ export class HoldError extends Error {
   }
 }
 
+export class HoldError extends BookingError {}
+
 const HOLD_MINUTES = 10;
+
+const dhakaDateFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Dhaka",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const dhakaTimeFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Dhaka",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function toDhakaDate(value: Date) {
+  return dhakaDateFormatter.format(value);
+}
+
+function toDhakaTime(value: Date) {
+  return dhakaTimeFormatter.format(value);
+}
+
+function getDayOffset(arrivalAt: Date, departureAt: Date) {
+  const arrivalDay = Date.parse(`${toDhakaDate(arrivalAt)}T00:00:00Z`);
+  const departureDay = Date.parse(`${toDhakaDate(departureAt)}T00:00:00Z`);
+
+  return Math.max(0, Math.round((arrivalDay - departureDay) / 86_400_000));
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -222,6 +285,88 @@ async function releaseHeldSeats(tripId: ObjectId, holdId: ObjectId, now: Date) {
   );
 }
 
+const getBookingById = async (
+  userId: string,
+  roles: string[],
+  id: string,
+): Promise<BookingReview> => {
+  const lookupId = id.trim();
+  if (!lookupId) {
+    throw new BookingError("VALIDATION_ERROR", "A booking id is required.", 400);
+  }
+
+  await runLazyExpiry();
+
+  const booking = await bookingsCollection.findOne(
+    ObjectId.isValid(lookupId)
+      ? { _id: new ObjectId(lookupId) }
+      : { bookingReference: lookupId },
+  );
+
+  if (!booking) {
+    throw new BookingError("BOOKING_NOT_FOUND", "Booking not found.", 404);
+  }
+
+  const isStaff = roles.some((role) => role === "admin" || role === "operator");
+  if (!isStaff && booking.userId !== userId) {
+    throw new BookingError("BOOKING_NOT_FOUND", "Booking not found.", 404);
+  }
+
+  const trip = await tripCollection.findOne({ _id: booking.tripId });
+  if (!trip) {
+    throw new BookingError("BOOKING_NOT_FOUND", "Booking could not be loaded.", 404);
+  }
+
+  const [train, hold, stations] = await Promise.all([
+    trainCollection.findOne({ _id: trip.trainId }),
+    holdsCollection.findOne({ _id: booking.holdId }),
+    db
+      .collection<{ _id: ObjectId; code: string }>("stations")
+      .find(
+        { _id: { $in: [trip.originStationId, trip.destinationStationId] } },
+        { projection: { code: 1 } },
+      )
+      .toArray(),
+  ]);
+
+  const stationCodes = new Map(
+    stations.map((station) => [String(station._id), station.code]),
+  );
+
+  return {
+    bookingId: String(booking._id),
+    bookingReference: booking.bookingReference,
+    bookingStatus: booking.bookingStatus,
+    paymentStatus: booking.paymentStatus,
+    tripId: String(booking.tripId),
+    trainNumber: train?.number ?? "",
+    trainName: train?.name ?? "",
+    journeyDate: trip.journeyDate,
+    origin: {
+      name: trip.origin,
+      code: stationCodes.get(String(trip.originStationId)) ?? "",
+    },
+    destination: {
+      name: trip.destination,
+      code: stationCodes.get(String(trip.destinationStationId)) ?? "",
+    },
+    departureTime: toDhakaTime(trip.departureAt),
+    arrivalTime: toDhakaTime(trip.arrivalAt),
+    arrivalDayOffset: getDayOffset(trip.arrivalAt, trip.departureAt),
+    durationMinutes: Math.max(
+      0,
+      Math.round((trip.arrivalAt.getTime() - trip.departureAt.getTime()) / 60_000),
+    ),
+    contactEmail: booking.contactEmail,
+    contactPhone: booking.contactPhone,
+    passengers: booking.passengers,
+    seatNumbers: booking.seatNumbers,
+    fare: booking.fare,
+    totalFareMinor: booking.totalFareMinor,
+    expiresAt: hold?.expiresAt.toISOString() ?? null,
+  };
+};
+
 const createHold = async (userId: string, body: unknown): Promise<HoldResult> => {
   const input = parseHoldInput(body);
   const now = new Date();
@@ -365,4 +510,5 @@ const createHold = async (userId: string, body: unknown): Promise<HoldResult> =>
 
 export default {
   createHold,
+  getBookingById,
 };
