@@ -283,7 +283,7 @@ function BookingReviewForm({
               disabled={!isPayable || isPaying}
             >
               <LockKeyhole className="h-4 w-4" />
-              {isPaying ? "Starting payment..." : "Pay now"}
+              {isPaying ? "Starting payment..." : ""}
             </Button>
 
             <p className="mt-3 text-[0.72rem] leading-5 text-[#61747B]">
