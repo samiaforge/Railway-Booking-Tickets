@@ -1,11 +1,11 @@
-# System Architecture — Railway Ticket Booking System
+﻿# System Architecture â€” Railway Ticket Booking System
 
 | Field | Value |
 | --- | --- |
-| Version | 2.0 — SSLCommerz and public-search update |
+| Version | 2.0 â€” SSLCommerz and public-search update |
 | Date | 28 November 2026 |
 | Status | Authoritative design |
-| Stack | Next.js (`web/`) · Express.js with TypeScript (`api/`) · MongoDB Atlas · Better Auth · SSLCommerz sandbox · Nodemailer with SMTP · single Vercel project |
+| Stack | Next.js (`web/`) Â· Express.js with TypeScript (`api/`) Â· MongoDB Atlas Â· Better Auth Â· SSLCommerz sandbox Â· Nodemailer with SMTP Â· single Vercel project |
 | Currency / country | BDT / Bangladesh |
 | Time zone | `Asia/Dhaka` |
 
@@ -17,21 +17,21 @@ The system has these deployed parts and external services:
 
 ```text
 Browser (Next.js app)
-   │  HTTPS
-   ▼
+   â”‚  HTTPS
+   â–¼
 Single Vercel project
-   ├─ Next.js app (`web/`)
-   └─ Express TypeScript Vercel Functions under `/api` (`api/`)
-   │  public REST + JWT for protected REST + Better Auth cookie
-   ▼
+   â”œâ”€ Next.js app (`web/`)
+   â””â”€ Express TypeScript Vercel Functions under `/api` (`api/`)
+   â”‚  public REST + JWT for protected REST + Better Auth cookie
+   â–¼
 MongoDB Atlas M0
 
 SSLCommerz sandbox (hosted payment page)
-   │  IPN POST + Order Validation API
-   ▼
+   â”‚  IPN POST + Order Validation API
+   â–¼
 Express TypeScript Vercel Function under `/api`
-   │  Nodemailer/SMTP after confirmation
-   ▼
+   â”‚  Nodemailer/SMTP after confirmation
+   â–¼
 SMTP provider
 ```
 
@@ -76,7 +76,7 @@ There is **no** separate auth service, no queue, no cache, no worker, no second 
 - Backend creates a session with a server-side BDT amount.
 - Backend receives IPN and validates with the official Order Validation API.
 - Sandbox test data only; no live store credentials and no real money.
-- Return URLs are for display; they are never proof of payment.
+- Fail/cancel return URLs are for display only. The `/api/v1/payments/success` callback may trigger server-side validation/confirmation, but only a matching SSLCommerz Order Validation API result is proof for confirmation (never raw callback data). IPN remains a supported fallback using the same idempotent service.
 
 ### 2.5 SMTP provider
 
@@ -130,9 +130,9 @@ Rules:
 ### 4.1 Public browse flow
 
 ```text
-Public visitor → GET /api/stations
-               → GET /api/search?from=...&to=...&date=...
-               → GET /api/trips/:tripId/seats
+Public visitor â†’ GET /api/stations
+               â†’ GET /api/search?from=...&to=...&date=...
+               â†’ GET /api/trips/:tripId/seats
 ```
 
 No token is required. These endpoints are read-only.
@@ -148,13 +148,13 @@ No token is required. These endpoints are read-only.
          - atomically hold all requested seats
          - validate one passenger per selected seat (name/age/gender, optional ID type/last4)
          - insert hold + pending booking with passenger assignments
-4. Next.js client → POST /api/payments/checkout-session { bookingId }
+4. Next.js client â†’ POST /api/payments/checkout-session { bookingId }
        backend:
          - lazy-expire again
          - refuse if hold expired
          - create SSLCommerz sandbox session with BDT amount and tranId
-5. Next.js client → redirect browser to SSLCommerz GatewayPageURL
-6. SSLCommerz → POST /api/payments/ipn
+5. Next.js client â†’ redirect browser to SSLCommerz GatewayPageURL
+6. SSLCommerz â†’ POST /api/payments/ipn
        backend:
          - require tran_id and val_id
          - deduplicate val_id
@@ -163,9 +163,9 @@ No token is required. These endpoints are read-only.
          - lazy-expire again
          - if paid and hold active: book seats, confirm, generate reference, send email
          - if paid but hold expired: mark exception, do not confirm
-7. SSLCommerz → success/fail/cancel return URL
+7. SSLCommerz â†’ success/fail/cancel return URL
        backend redirects to Next.js page; page fetches authoritative status
-8. Next.js client → GET /api/bookings/:reference
+8. Next.js client â†’ GET /api/bookings/:reference
 ```
 
 The success URL is **not** proof of payment. Only validated IPN data is.
@@ -174,11 +174,11 @@ The success URL is **not** proof of payment. Only validated IPN data is.
 
 ```text
 Any availability/hold/checkout/IPN request
-   → releaseExpiredHolds()
-   → find active holds with expiresAt <= now
-   → mark hold expired if still active
-   → release seats only where holdId matches
-   → mark pending booking expired
+   â†’ releaseExpiredHolds()
+   â†’ find active holds with expiresAt <= now
+   â†’ mark hold expired if still active
+   â†’ release seats only where holdId matches
+   â†’ mark pending booking expired
 ```
 
 No cron job or always-on worker exists.
@@ -186,11 +186,11 @@ No cron job or always-on worker exists.
 ### 4.4 Catalogue flow
 
 ```text
-Operator/Admin login → JWT → create/edit train with fixed fare
-                     → create/edit schedule
-                     → generate trips
-                     → system copies fare and creates 100 seats
-                     → public search reflects changes immediately
+Operator/Admin login â†’ JWT â†’ create/edit train with fixed fare
+                     â†’ create/edit schedule
+                     â†’ generate trips
+                     â†’ system copies fare and creates 100 seats
+                     â†’ public search reflects changes immediately
 ```
 
 Admin alone manages stations and routes before trains can reference them.
@@ -198,9 +198,9 @@ Admin alone manages stations and routes before trains can reference them.
 ### 4.5 Admin user-management flow
 
 ```text
-Admin login → Better Auth admin endpoint listUsers / setRole
-            → role stored in Better Auth user document
-            → subsequent JWTs include updated role
+Admin login â†’ Better Auth admin endpoint listUsers / setRole
+            â†’ role stored in Better Auth user document
+            â†’ subsequent JWTs include updated role
 ```
 
 ---
@@ -268,16 +268,16 @@ No real value is committed. `.env.example` contains names and placeholders only.
 
 | Boundary | Control |
 | --- | --- |
-| Browser → public API | HTTPS, CORS allow-list for browser calls. |
-| Browser → protected API | JWT Bearer token, server role checks. |
-| Registration → role | Better Auth default role `passenger`; role input ignored. |
-| Public browse → booking | Search/seat GETs are read-only; hold requires login. |
-| Passenger → staff endpoints | Server role middleware returns `403`. |
-| API → seat inventory | Atomic conditional updates; unique index. |
-| API → SSLCommerz | Server-side session initiation; amount from database. |
-| SSLCommerz → API IPN | Order Validation API, `val_id` dedupe, amount/tran_id/currency checks. |
-| Browser → return URLs | Display only; never confirmation. |
-| API → email | SMTP credentials only in environment. |
+| Browser â†’ public API | HTTPS, CORS allow-list for browser calls. |
+| Browser â†’ protected API | JWT Bearer token, server role checks. |
+| Registration â†’ role | Better Auth default role `passenger`; role input ignored. |
+| Public browse â†’ booking | Search/seat GETs are read-only; hold requires login. |
+| Passenger â†’ staff endpoints | Server role middleware returns `403`. |
+| API â†’ seat inventory | Atomic conditional updates; unique index. |
+| API â†’ SSLCommerz | Server-side session initiation; amount from database. |
+| SSLCommerz â†’ API IPN | Order Validation API, `val_id` dedupe, amount/tran_id/currency checks. |
+| Browser return URLs / callbacks | Fail/cancel display only. `/api/v1/payments/success` may trigger validation+confirmation only after Order Validation API match; `/api/v1/payments/ipn` fallback; same idempotent service/lease protection. |
+| API â†’ email | SMTP credentials only in environment. |
 | User data access | Passenger filtered by `userId`; staff read-only. |
 | Secrets | Environment variables only; no source values. |
 

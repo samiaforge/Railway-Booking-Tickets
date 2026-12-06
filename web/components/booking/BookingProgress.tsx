@@ -11,16 +11,17 @@ export type BookingStep = (typeof steps)[number]["id"];
 
 type BookingProgressProps = {
   current: BookingStep;
+  completed?: boolean;
 };
 
-export function BookingProgress({ current }: BookingProgressProps) {
+export function BookingProgress({ current, completed = false }: BookingProgressProps) {
   const currentIndex = steps.findIndex((step) => step.id === current);
 
   return (
     <ol aria-label="Booking progress" className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {steps.map((step, index) => {
-        const isDone = index < currentIndex;
-        const isCurrent = index === currentIndex;
+        const isDone = completed ? index <= currentIndex : index < currentIndex;
+        const isCurrent = !completed && index === currentIndex;
         const stepNumber = index + 1;
 
         return (

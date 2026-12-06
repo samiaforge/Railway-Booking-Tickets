@@ -19,6 +19,10 @@ app.use(
 // Better Auth handler must be mounted before express.json().
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
+
+// Parse URL-encoded bodies (e.g., HTML form submissions)
+app.use(express.urlencoded({ extended: true }));
+
 app.use(express.json());
 
 app.use("/api/v1", router);

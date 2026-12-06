@@ -1,57 +1,21 @@
-import { Router, type Request, type Response } from "express";
+import express, { Router } from "express";
+import { requireAuth } from "../../lib/require-auth.ts";
 import paymentController from "./payment.controller.ts";
-import SSLCommerzPayment from 'sslcommerz-lts'
-import "dotenv/config"
 
+export const paymentRouter = Router();
 
-export const paymentRouter = Router()
+const urlencoded = express.urlencoded({ extended: false });
 
-paymentRouter.get('/', paymentController.getAllPayments)
+paymentRouter.get("/", paymentController.getAllPayments);
 
+// Checkout session (real). /init kept for backward compatibility with current web client.
+paymentRouter.post("/checkout-session", requireAuth, paymentController.initPayment);
+paymentRouter.get("/init", requireAuth, paymentController.initPayment);
 
-paymentRouter.get('/init', (req:Request, res:Response) =>{
-    const data = {
-        total_amount: 100,
-        currency: 'BDT',
-        tran_id: 'REF123', // use unique tran_id for each api call
-        success_url: 'http://localhost:3030/success',
-        fail_url: 'http://localhost:3030/fail',
-        cancel_url: 'http://localhost:3030/cancel',
-        ipn_url: 'http://localhost:3030/ipn',
-        shipping_method: 'Courier',
-        product_name: 'Computer.',
-        product_category: 'Electronic',
-        product_profile: 'general',
-        cus_name: 'Customer Name',
-        cus_email: 'customer@example.com',
-        cus_add1: 'Dhaka',
-        cus_add2: 'Dhaka',
-        cus_city: 'Dhaka',
-        cus_state: 'Dhaka',
-        cus_postcode: '1000',
-        cus_country: 'Bangladesh',
-        cus_phone: '01711111111',
-        cus_fax: '01711111111',
-        ship_name: 'Customer Name',
-        ship_add1: 'Dhaka',
-        ship_add2: 'Dhaka',
-        ship_city: 'Dhaka',
-        ship_state: 'Dhaka',
-        ship_postcode: 1000,
-        ship_country: 'Bangladesh',
-    };
+// SSLCommerz server-to-server IPN (fallback). Same idempotent service as /success.
+paymentRouter.post("/ipn", urlencoded, paymentController.ipn);
 
-    const sslcz = new SSLCommerzPayment(
-        process.env.SSLCOMMERZ_STORE_ID, 
-        process.env.SSLCOMMERZ_STORE_PASS, 
-        process.env.SSLCOMMERZ_STORE_IS_LIVE === 'true')
-
-
-
-    sslcz.init(data).then(apiResponse => {
-        // Redirect the user to payment gateway
-        let GatewayPageURL = apiResponse.GatewayPageURL
-        res.send({url: GatewayPageURL})
-        console.log('Redirecting to: ', GatewayPageURL)
-    });
-})
+// Browser callback/return routes.
+paymentRouter.post("/success", urlencoded, paymentController.completePayment);
+paymentRouter.post("/fail", urlencoded, paymentController.failPayment);
+paymentRouter.post("/cancel", urlencoded, paymentController.cancelPayment);

@@ -83,7 +83,7 @@ function BookingReviewForm({
   }, [bookingId])
 
   async function handlePayNow() {
-    if (!booking) return
+    if (!booking || isPaying) return
 
     setPayError("")
     setIsPaying(true)
@@ -283,8 +283,7 @@ function BookingReviewForm({
               disabled={!isPayable || isPaying}
             >
               <LockKeyhole className="h-4 w-4" />
-              <p>Pay Now</p>
-              {isPaying ? "Starting payment..." : ""}
+              <p>{isPaying ? "Starting payment..." : "Pay Now"}</p>
             </Button>
 
             <p className="mt-3 text-[0.72rem] leading-5 text-[#61747B]">

@@ -1,8 +1,8 @@
-# Software Requirements Specification (SRS) — Railway Ticket Booking System
+﻿# Software Requirements Specification (SRS) â€” Railway Ticket Booking System
 
 | Field | Value |
 | --- | --- |
-| Version | 3.0 — final MVP scope with SSLCommerz |
+| Version | 3.0 â€” final MVP scope with SSLCommerz |
 | Date | 28 November 2026 |
 | Status | Authoritative planning document |
 | Supersedes | Version 2.0, which used Stripe test mode, per-trip fare entry, and login-required search |
@@ -17,7 +17,7 @@
 - Requirement IDs: `FR` functional, `NFR` non-functional, `BR` business rule, `ERR-###` error/edge-case scenario, `ASC` assumption, `LIM` limitation.
 - API error codes use the unprefixed values listed in `docs/06-api-documentation.md`; scenario IDs such as `ERR-001` are not API codes.
 - Reference dataset for measurable tests: 20 stations, 10 trains, 30 scheduled trips, 100 seats per trip, 3 demo users (1 Passenger, 1 Operator, 1 Admin).
-- All times are stored as UTC and displayed in `Asia/Dhaka` (UTC+6, no daylight saving time). “BD time” always means `Asia/Dhaka`.
+- All times are stored as UTC and displayed in `Asia/Dhaka` (UTC+6, no daylight saving time). â€œBD timeâ€ always means `Asia/Dhaka`.
 - Money is stored as integer Bangladeshi taka (BDT). SSLCommerz receives amounts as two-decimal BDT strings such as `620.00`. No decimal fractions are stored internally.
 
 ---
@@ -52,7 +52,7 @@ A naive booking app can fail in ways that are invisible until real users arrive:
 
 - It hides search behind login even though browsing is harmless.
 - It treats availability as a property of a train instead of a scheduled trip.
-- It lets the browser say “payment succeeded,” allowing a ticket to be issued without server validation.
+- It lets the browser say â€œpayment succeeded,â€ allowing a ticket to be issued without server validation.
 - It checks a seat and then writes the booking in two separate steps, allowing two passengers to take the last seat.
 - It trusts role fields sent by the browser, allowing public users to become admins.
 - It stores card details or too much personal information.
@@ -101,9 +101,9 @@ This SRS defines a deliberately small system that solves those problems with one
 | FR-030 [E] | Admin shall create and edit stations with a unique code, name, and city. **Acceptance:** A duplicate station code is rejected with `DUPLICATE_STATION`. |
 | FR-031 [E] | Admin shall create routes as an ordered list of at least two distinct stations. **Acceptance:** A route with repeated stations or fewer than two stops is rejected. |
 | FR-032 [E] | Operator or Admin shall create and edit trains with a unique number, name, associated route, and **fixed fareBdt**. **Acceptance:** A duplicate train number is rejected; fare is stored on the train. |
-| FR-033 [E] | Operator or Admin shall create and edit schedules with weekday rules and departure/arrival times in BD time. **Acceptance:** A train marked “not Sunday” produces no Sunday trip. |
+| FR-033 [E] | Operator or Admin shall create and edit schedules with weekday rules and departure/arrival times in BD time. **Acceptance:** A train marked â€œnot Sundayâ€ produces no Sunday trip. |
 | FR-034 [E] | Operator or Admin shall generate scheduled trips from a schedule for a chosen date range. **Acceptance:** Each generated trip stores its own journey date and a snapshot of the train's current fixed fare. |
-| FR-035 [E] | The system shall create exactly 100 seat documents for every generated trip. **Acceptance:** A newly generated trip returns seat numbers 1–100 and no duplicates. |
+| FR-035 [E] | The system shall create exactly 100 seat documents for every generated trip. **Acceptance:** A newly generated trip returns seat numbers 1â€“100 and no duplicates. |
 | FR-036 [E] | Capacity shall be fixed at 100 and shall not be editable by any role. **Acceptance:** No API or UI field accepts a capacity value. |
 | FR-037 [E] | Fare shall be fixed per train and copied to trip and booking snapshots. **Acceptance:** Fare does not vary by route, distance, date, or passenger type. |
 | FR-038 [E] | Editing a train's fare shall affect only trips generated afterwards. **Acceptance:** An existing trip keeps its original `fareBdt` snapshot. |
@@ -113,7 +113,7 @@ This SRS defines a deliberately small system that solves those problems with one
 
 | ID | Requirement and acceptance |
 | --- | --- |
-| FR-040 [E] | The UI shall show a simple 10×10 grid of seats numbered 1–100 for the selected trip. **Acceptance:** Seats 1–100 are all present and no coach layout is shown. |
+| FR-040 [E] | The UI shall show a simple 10Ã—10 grid of seats numbered 1â€“100 for the selected trip. **Acceptance:** Seats 1â€“100 are all present and no coach layout is shown. |
 | FR-041 [E] | The UI shall distinguish `available`, `held by another user`, `booked`, and `selected by me` states. **Acceptance:** A held seat cannot be selected. |
 | FR-042 [E] | A logged-in Passenger shall be able to select one or more available seats. **Acceptance:** Selecting 3 seats produces a booking with 3 seat numbers. |
 | FR-043 [E] | The frontend shall send only selected seat numbers to the backend; it shall never send seat statuses. **Acceptance:** A request containing `status: "booked"` is ignored. |
@@ -145,11 +145,11 @@ id/irth_registration) plus last 4 digits only. **Acceptance:** No full ID numbe
 | --- | --- |
 | FR-060 [E] | The backend shall initiate an SSLCommerz sandbox payment session using the booking fare snapshot and currency `BDT`. **Acceptance:** SSLCommerz returns `status: SUCCESS`, `sessionkey`, and `GatewayPageURL`. |
 | FR-061 [E] | The frontend shall redirect to the SSLCommerz-hosted `GatewayPageURL`; the app shall not render a card form. **Acceptance:** No card input field exists in the React app. |
-| FR-062 [E] | The backend shall receive IPN POST notifications at `/api/payments/ipn`. **Acceptance:** An IPN with missing `tran_id` or `val_id` is ignored with `400`. |
+| FR-062 [E] | The backend shall receive IPN POST notifications at `/api/v1/api/v1/payments/ipn`. **Acceptance:** An IPN with missing `tran_id` or `val_id` is ignored with `400`. |
 | FR-063 [E] | The backend shall call the SSLCommerz Order Validation API with `val_id`, store credentials, and `format=json` before trusting any notification. **Acceptance:** A notification is accepted only when validation returns `VALID` or `VALIDATED`. |
 | FR-064 [E] | The backend shall verify that validated `tran_id`, `amount`, and `currency` match the booking before confirmation. **Acceptance:** A mismatched amount or non-BDT currency is rejected and logged; no ticket is issued. |
 | FR-065 [E] | The backend shall ignore duplicate validated notifications by storing `val_id` uniquely. **Acceptance:** Replaying the same notification does not create a second confirmation or email. |
-| FR-066 [E] | Success, fail, and cancel return URLs shall never confirm a booking by themselves. **Acceptance:** Manually opening a success URL shows “payment not validated yet.” |
+| FR-066 [E] | Success, fail, and cancel callbacks/return URLs shall never confirm a booking from callback data alone. The backend `/api/v1/api/v1/payments/success` callback may trigger confirmation only after SSLCommerz Order Validation API returns `VALID`/`VALIDATED` and validated fields match (same idempotent service as IPN fallback). **Acceptance:** An unvalidated/tampered success callback does not confirm booking; frontend shows authoritative non-success state when validation fails or remains pending. |
 | FR-067 [E] | The system shall support successful, failed, cancelled, and expired sandbox outcomes using SSLCommerz status values `VALID`, `FAILED`, `CANCELLED`, `UNATTEMPTED`, and `EXPIRED`. **Acceptance:** Only `VALID`/`VALIDATED` confirms; other statuses release seats and mark booking failed/expired. |
 | FR-068 [E] | The system shall maintain separate `bookingStatus` and `paymentStatus` fields. **Acceptance:** A pending booking is `pending_payment/pending`; a confirmed booking is `confirmed/succeeded`. |
 | FR-069 [E] | A validated success arriving after hold expiry shall not confirm the booking. **Acceptance:** The booking remains `expired`, payment becomes `succeeded_unfulfilled`, and an Admin-visible exception flag is set. |
@@ -195,7 +195,7 @@ id/irth_registration) plus last 4 digits only. **Acceptance:** No full ID numbe
 | NFR-007 [E] | No card number, CVV, bank detail, or payment credential shall be collected or stored by the app. **Acceptance:** No such field exists in the database or React forms. |
 | NFR-008 [E] | Personal data shall be limited to account name/email, booking contact email/phone, and each passenger's name, age, gender, optional ID type, and optional last 4 ID digits. **Acceptance:** No full ID number or date of birth is stored. |
 | NFR-009 [E] | Secrets shall be supplied only through environment variables. **Acceptance:** A repository scan finds no real key, password, store password, or connection string. |
-| NFR-010 [E] | The app shall work at 1366×768 desktop and 375 px mobile widths without horizontal scrolling. **Acceptance:** Manual check on both widths. |
+| NFR-010 [E] | The app shall work at 1366Ã—768 desktop and 375 px mobile widths without horizontal scrolling. **Acceptance:** Manual check on both widths. |
 | NFR-011 [E] | The backend shall be deployed as a Vercel Function-compatible Express app. **Acceptance:** `/api/health` and `/api/auth/ok` respond on the deployed URL. |
 | NFR-012 [E] | CORS shall allow only the configured frontend origin and credentials. **Acceptance:** A request from an unapproved origin is rejected. |
 | NFR-013 [E] | The system shall use MongoDB Atlas M0 with single-document atomic updates and no multi-document transactions. **Acceptance:** The app runs on M0 and no transaction/session calls exist. |
@@ -247,7 +247,7 @@ id/irth_registration) plus last 4 digits only. **Acceptance:** No full ID numbe
 | ID | Limitation |
 | --- | --- |
 | LIM-01 | No cancellation, refund, waitlist, RAC, quota, or seat class. |
-| LIM-02 | No automatic seat assignment and no coach/seat layout beyond 1–100. |
+| LIM-02 | No automatic seat assignment and no coach/seat layout beyond 1â€“100. |
 | LIM-03 | No real railway data, official branding, or real ticket validity. |
 | LIM-04 | No real money is moved; SSLCommerz is always in sandbox mode. |
 | LIM-05 | No real-time train tracking, delays, chart preparation, or station scanning. |
@@ -263,18 +263,18 @@ id/irth_registration) plus last 4 digits only. **Acceptance:** No full ID numbe
 
 | ID | Rule and acceptance |
 | --- | --- |
-| BR-001 | Each scheduled trip has exactly 100 seats numbered 1–100. **Acceptance:** Generated trip has 100 seat documents. |
+| BR-001 | Each scheduled trip has exactly 100 seats numbered 1â€“100. **Acceptance:** Generated trip has 100 seat documents. |
 | BR-002 | Seat status is one of `available`, `held`, or `booked`. **Acceptance:** No fourth status exists. |
 | BR-003 | Availability belongs to a trip, not to a train. **Acceptance:** Same train on two dates has independent seat statuses. |
 | BR-004 | A seat held or booked for a trip is unavailable for the whole trip. **Acceptance:** No segment-based reuse is performed. |
 | BR-005 | There is no lifetime booking limit; availability is the only limit. **Acceptance:** Repeated bookings are allowed while seats remain. |
 | BR-006 | A hold lasts 10 minutes from server creation time. **Acceptance:** Browser time changes do not alter expiry. |
 | BR-007 | All chosen seats must be acquired in one attempt or none. **Acceptance:** No partial hold remains after a failed attempt. |
-| BR-008 | Seat numbers are processed ascending to reduce conflicting writes. “Rollback” means compensating release by `holdId`, not a database transaction. **Acceptance:** Concurrency test passes with two overlapping requests. |
+| BR-008 | Seat numbers are processed ascending to reduce conflicting writes. â€œRollbackâ€ means compensating release by `holdId`, not a database transaction. **Acceptance:** Concurrency test passes with two overlapping requests. |
 | BR-009 | Seat release is scoped to the matching `holdId`. **Acceptance:** Stale cleanup cannot release a newer hold's seat. |
 | BR-010 | Booking and payment statuses are independent fields. **Acceptance:** Pending booking is `pending_payment/pending`. |
-| BR-011 | Confirmation requires a validated SSLCommerz notification with `VALID`/`VALIDATED`, matching `tran_id`, matching BDT amount, and `val_id` recorded. **Acceptance:** Return-URL success alone never confirms. |
-| BR-012 | `val_id` is stored uniquely to make IPN processing idempotent. **Acceptance:** Replayed notification creates no duplicate work. |
+| BR-011 | Confirmation requires SSLCommerz Order Validation API validation with `VALID`/`VALIDATED`, matching `tran_id`, matching BDT amount, and `val_id` recorded. Confirmation may be triggered by `/api/v1/api/v1/payments/success` callback or `/api/v1/api/v1/payments/ipn` fallback using the same idempotent service. **Acceptance:** Unvalidated callback/redirect data alone never confirms. |
+| BR-012 | `val_id` is stored uniquely to make IPN/success-callback processing idempotent. **Acceptance:** Replayed notification/callback creates no duplicate work, and simultaneous `/success` + `/ipn` cannot double-confirm or allocate seats twice. |
 | BR-013 | Booking reference is generated only on confirmation. **Acceptance:** Failed/expired bookings have no reference. |
 | BR-014 | Public registration always assigns `passenger`. **Acceptance:** Role fields in signup input are ignored. |
 | BR-015 | Only an Admin can call role-change endpoints. **Acceptance:** Operator and Passenger attempts return `403`. |
@@ -295,7 +295,7 @@ id/irth_registration) plus last 4 digits only. **Acceptance:** No full ID numbe
 | ERR-001 | Same origin and destination | Search form has identical stations | `SAME_STATION`; no results. |
 | ERR-002 | Unknown station | Station not in catalogue | `UNKNOWN_STATION`; no results. |
 | ERR-003 | Bad journey date | Missing or malformed date | `INVALID_DATE`; no results. |
-| ERR-004 | No trip on date | Date does not match generated trips | Empty results with “No trips found for this date.” |
+| ERR-004 | No trip on date | Date does not match generated trips | Empty results with â€œNo trips found for this date.â€ |
 | ERR-005 | Midnight arrival | Arrival after 00:00 BD time | Display `+1 day`; store absolute date-time. |
 | ERR-006 | Hold expiry while choosing | Passenger waits beyond 10 minutes | `HOLD_EXPIRED`; ask to reselect seats. |
 | ERR-007 | Seat taken by another user | Atomic update returns zero matches | `SEAT_TAKEN`; ask to choose again. |
@@ -326,7 +326,7 @@ id/irth_registration) plus last 4 digits only. **Acceptance:** No full ID numbe
 
 1. Open the app and see the fictional-data banner.
 2. Search trips by origin, destination, and date without logging in.
-3. Open a trip and view the public 10×10 seat grid.
+3. Open a trip and view the public 10Ã—10 seat grid.
 4. Click **Hold seats**; app asks the visitor to register or log in.
 
 ### 9.2 Passenger flow
@@ -375,3 +375,4 @@ Cancellation, refunds, waitlists, RAC, seat classes, automatic seat assignment, 
 ### 10.3 Future work requires a new SRS change request
 
 The planning document may list Version 2 or future ideas, but no such item may be implemented without explicit approval and a corresponding requirements update.
+

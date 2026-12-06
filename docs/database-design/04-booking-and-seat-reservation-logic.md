@@ -72,7 +72,7 @@ Before writing the booking, the backend validates:
 - booking contact fields (`contactEmail`, `contactPhone`) are present.
 - the requested `boardingStationId` and `destinationStationId` equal `trips.originStationId` and `trips.destinationStationId`.
 
-It copies `trips.fare` into `bookings.fare` and computes `totalFareMinor = fare.amountMinor × seatNumbers.length` using integer arithmetic. Fare, station snapshots, totals, and ownership are never accepted from the browser.
+It copies `trips.fare` into `bookings.fare` and computes `totalFareMinor = fare.amountMinor ï¿½ seatNumbers.length` using integer arithmetic. Fare, station snapshots, totals, and ownership are never accepted from the browser.
 
 If any seat update fails or is skipped, release only the seats that carry this new `holdId`:
 
@@ -203,15 +203,17 @@ The same final cleanup clears the corresponding confirmation fields on the confi
 
 ---
 
-## 4. SSLCommerz sandbox IPN and Order Validation flow
+## 4. SSLCommerz sandbox validation and confirmation flow (success callback + IPN fallback)
 
 ### 4.1 Trust boundary
 
 - Only the backend creates SSLCommerz sessions.
 - The browser redirects to the SSLCommerz-hosted page; the app never collects card data.
 - Amounts are stored as BDT integer minor units (poisha); `124000` poisha is sent to the gateway as the two-decimal string `"1240.00"` using exact integer conversion, with no floating-point arithmetic.
-- Browser success/fail/cancel return URLs are display-only. They never confirm a booking.
-- The sole confirmation authority is a backend IPN that has been checked with the SSLCommerz sandbox Order Validation API.
+- Browser fail/cancel return URLs are display-only. They never confirm a booking.
+- A booking may be confirmed only after the backend validates the payment with the SSLCommerz sandbox Order Validation API and the validated `tran_id`, amount, currency (`BDT`), and booking reference match the pending payment/booking.
+- The validation-and-confirmation flow may be triggered by the backend `/api/v1/payments/success` callback or by `/api/v1/payments/ipn` (fallback). Both must use the same idempotent service. Callback/redirect payload data alone must never confirm a booking.
+- Preserve existing idempotency and concurrency protection: simultaneous `/success` and `/ipn` callbacks must not confirm the same booking or allocate seats twice. Keep the existing processing lease and conditional updates.
 
 ### 4.2 Checkout prerequisite
 
@@ -920,7 +922,7 @@ Confirmation can only move a seat from `held` under `holdId` to `booked` with `b
 
 In both race outcomes, no booked seat belonging to a failed booking remains.
 
-Success/fail/cancel return URLs only redirect. The frontend must fetch authoritative booking status from the backend.
+Fail/cancel return URLs only redirect and never confirm a booking. The `/api/v1/payments/success` callback may trigger server-side Order Validation + confirmation, but only the validated Order Validation API result may confirm payment/booking. After `/success` processing, redirect according to the actual backend result (never show a successful payment state when validation fails or the payment remains pending). The frontend must fetch authoritative booking status from the backend.
 
 ---
 

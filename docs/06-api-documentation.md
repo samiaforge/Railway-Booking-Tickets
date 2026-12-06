@@ -1,8 +1,8 @@
-# REST API Documentation — Railway Ticket Booking System
+﻿# REST API Documentation â€” Railway Ticket Booking System
 
 | Field | Value |
 | --- | --- |
-| Version | 2.0 — SSLCommerz and public-search update |
+| Version | 2.0 â€” SSLCommerz and public-search update |
 | Date | 28 November 2026 |
 | Status | Authoritative API contract |
 | Base URL | `https://<backend-vercel-domain>/api` |
@@ -147,7 +147,7 @@ Request:
 
 ```json
 {
-  "name": "Dhaka–Chattogram Demo Line",
+  "name": "Dhakaâ€“Chattogram Demo Line",
   "stops": [
     { "stationId": "station-1", "order": 1 },
     { "stationId": "station-2", "order": 2 }
@@ -293,7 +293,7 @@ Errors: `TRIP_NOT_FOUND`.
 
 ## 8. Holds and bookings
 
-### POST `/api/bookings/hold`
+### POST `/api/v1/bookings/hold`
 
 Access: P
 
@@ -354,7 +354,7 @@ Rules:
 
 Errors: `UNAUTHORIZED`, `TRIP_NOT_FOUND`, `INVALID_SEATS`, `SEAT_TAKEN`, `PARTIAL_SEATS`, `HOLD_EXPIRED`, `VALIDATION_ERROR`.
 
-### GET `/api/bookings`
+### GET `/api/v1/bookings`
 
 Access: P/O/A
 
@@ -363,7 +363,7 @@ Access: P/O/A
 | P | Only own bookings, newest first, with reference, train details, passengers (one per seat), seats, total paid, and status. |
 | O/A | All bookings; optional `?tripId=` filter. Read-only. |
 
-### GET `/api/bookings/:reference`
+### GET `/api/v1/bookings/:reference`
 
 Access: P/O/A
 
@@ -404,7 +404,7 @@ No cancellation or amendment fields are returned.
 
 All payment calls use the **sandbox** environment. Live store credentials are forbidden.
 
-### POST `/api/payments/checkout-session`
+### POST `/api/v1/payments/checkout-session`
 
 Access: P
 
@@ -437,7 +437,7 @@ Backend behaviour:
 
 Errors: `UNAUTHORIZED`, `BOOKING_NOT_FOUND`, `NOT_OWNER`, `HOLD_EXPIRED`, `PAYMENT_PROVIDER_ERROR`.
 
-### POST `/api/payments/ipn`
+### POST `/api/v1/payments/ipn`
 
 Access: Public server-to-server from SSLCommerz
 
@@ -467,15 +467,15 @@ Errors: `400 VALIDATION_ERROR`, `400 PAYMENT_NOT_VALIDATED`, `500 PROCESSING_ERR
 
 ### Success, fail, and cancel returns
 
-SSLCommerz redirects the browser to these configured backend routes:
+SSLCommerz redirects the browser to these configured backend routes (actual implementation prefix: `/api/v1/payments/...`):
 
 | Route | Purpose |
 | --- | --- |
-| `POST /api/payments/success` | Redirect to frontend `/booking/success`; never confirms. |
-| `POST /api/payments/fail` | Redirect to frontend `/booking/failed`; never confirms. |
-| `POST /api/payments/cancel` | Redirect to frontend `/booking/cancelled`; never confirms. |
+| `POST /api/v1/payments/success` | Receives callback, validates with SSLCommerz Order Validation API, and confirms only on a validated match via the same idempotent service as IPN. Then redirects to the frontend result page based on the actual backend result (never show a successful payment state when validation fails or the payment remains pending). Never confirms from callback data alone. |
+| `POST /api/v1/payments/fail` | Redirect to frontend `/payment/failure`; never confirms. |
+| `POST /api/v1/payments/cancel` | Redirect to frontend `/payment/cancel`; never confirms. |
 
-The frontend then calls `GET /api/bookings/:reference` or a status endpoint to show authoritative state.
+`POST /api/v1/payments/ipn` remains supported as a fallback and uses the same idempotent validation-and-confirmation service. Simultaneous `/success` and `/ipn` callbacks must be safe (existing processing lease + conditional updates). The frontend then calls `GET /api/v1/bookings/:bookingId` (or reference) to show authoritative state.
 
 ### Sandbox test data
 
@@ -531,7 +531,7 @@ This is an operational flag only. The app performs no refund.
 | `UNKNOWN_STATION` | 400 | Station code not found. |
 | `INVALID_DATE` | 400 | Bad journey date. |
 | `TRIP_NOT_FOUND` | 404 | Trip missing. |
-| `INVALID_SEATS` | 400 | Seat numbers outside 1–100 or duplicated. |
+| `INVALID_SEATS` | 400 | Seat numbers outside 1â€“100 or duplicated. |
 | `SEAT_TAKEN` | 409 | A requested seat is no longer available. |
 | `PARTIAL_SEATS` | 409 | Not all requested seats were available; no seats held. |
 | `HOLD_EXPIRED` | 409 | Hold expired before checkout/confirmation. |
@@ -561,3 +561,4 @@ The following endpoints do **not** exist in MVP:
 - `POST /api/tracking`
 - `POST /api/waitlist`
 - Any endpoint accepting capacity, class, route fare, date fare, passenger-type fare, card number, CVV, or bank details.
+

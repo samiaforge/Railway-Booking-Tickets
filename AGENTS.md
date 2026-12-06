@@ -25,7 +25,7 @@
 - MongoDB is the source of truth for seat availability. Frontend state is display-only and never authoritative.
 - `docs/database-design/01-collection-design.md` through `docs/database-design/05-sample-documents.md` are authoritative for collections, indexes, relationships, state transitions, payment handling, and recovery.
 - Preserve atomic seat ownership and approved booking state transitions through conditional database updates, idempotency, and approved recovery mechanisms only.
-- SSLCommerz IPN plus the Order Validation API is the sole payment confirmation authority. Browser redirects must never confirm payment.
+- Only SSLCommerz Order Validation API-validated payment data may confirm a booking. The backend `/api/v1/payments/success` callback may trigger validation/confirmation, and `/api/v1/payments/ipn` remains a supported fallback; both must use the same idempotent validation-and-confirmation flow (preserve existing processing-lease and conditional-update concurrency protection so simultaneous callbacks cannot double-confirm or allocate seats twice). Never confirm from callback/redirect data alone.
 - Prevent duplicate payment processing and preserve payment idempotency.
 - Follow the approved no-transaction, no-TTL, no-`cleanupAfter`, lazy-expiry design.
 - Do not introduce Redis, queues, cron jobs, workers, or other background-job infrastructure in the MVP.
