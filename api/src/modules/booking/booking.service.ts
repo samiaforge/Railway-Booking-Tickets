@@ -285,36 +285,12 @@ async function releaseHeldSeats(tripId: ObjectId, holdId: ObjectId, now: Date) {
   );
 }
 
-const getBookingById = async (
-  userId: string,
-  roles: string[],
-  id: string,
-): Promise<BookingReview> => {
-  const lookupId = id.trim();
-  if (!lookupId) {
-    throw new BookingError("VALIDATION_ERROR", "A booking id is required.", 400);
-  }
-
-  await runLazyExpiry();
-
-  const booking = await bookingsCollection.findOne(
-    ObjectId.isValid(lookupId)
-      ? { _id: new ObjectId(lookupId) }
-      : { bookingReference: lookupId },
-  );
-
-  if (!booking) {
-    throw new BookingError("BOOKING_NOT_FOUND", "Booking not found.", 404);
-  }
-
-  const isStaff = roles.some((role) => role === "admin" || role === "operator");
-  if (!isStaff && booking.userId !== userId) {
-    throw new BookingError("BOOKING_NOT_FOUND", "Booking not found.", 404);
-  }
-
+async function toBookingReview(
+  booking: BookingDocument & { _id: ObjectId },
+): Promise<BookingReview | null> {
   const trip = await tripCollection.findOne({ _id: booking.tripId });
   if (!trip) {
-    throw new BookingError("BOOKING_NOT_FOUND", "Booking could not be loaded.", 404);
+    return null;
   }
 
   const [train, hold, stations] = await Promise.all([
@@ -365,6 +341,78 @@ const getBookingById = async (
     totalFareMinor: booking.totalFareMinor,
     expiresAt: hold?.expiresAt.toISOString() ?? null,
   };
+}
+
+const getBookingById = async (
+  userId: string,
+  roles: string[],
+  id: string,
+): Promise<BookingReview> => {
+  const lookupId = id.trim();
+  if (!lookupId) {
+    throw new BookingError("VALIDATION_ERROR", "A booking id is required.", 400);
+  }
+
+  await runLazyExpiry();
+
+  const booking = await bookingsCollection.findOne(
+    ObjectId.isValid(lookupId)
+      ? { _id: new ObjectId(lookupId) }
+      : { bookingReference: lookupId },
+  );
+
+  if (!booking) {
+    throw new BookingError("BOOKING_NOT_FOUND", "Booking not found.", 404);
+  }
+
+  const isStaff = roles.some((role) => role === "admin" || role === "operator");
+  if (!isStaff && booking.userId !== userId) {
+    throw new BookingError("BOOKING_NOT_FOUND", "Booking not found.", 404);
+  }
+
+  const review = await toBookingReview(booking as BookingDocument & { _id: ObjectId });
+  if (!review) {
+    throw new BookingError("BOOKING_NOT_FOUND", "Booking could not be loaded.", 404);
+  }
+
+  return review;
+};
+
+const listBookings = async (
+  userId: string,
+  roles: string[],
+  tripIdFilter?: string,
+): Promise<BookingReview[]> => {
+  await runLazyExpiry();
+
+  const isStaff = roles.some((role) => role === "admin" || role === "operator");
+  const query: Record<string, unknown> = {};
+
+  if (isStaff) {
+    if (tripIdFilter) {
+      if (!ObjectId.isValid(tripIdFilter)) {
+        throw new BookingError("VALIDATION_ERROR", "A valid tripId is required.", 400);
+      }
+      query.tripId = new ObjectId(tripIdFilter);
+    }
+  } else {
+    query.userId = userId;
+  }
+
+  const bookings = await bookingsCollection
+    .find(query)
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  const results: BookingReview[] = [];
+  for (const booking of bookings) {
+    const review = await toBookingReview(booking as BookingDocument & { _id: ObjectId });
+    if (review) {
+      results.push(review);
+    }
+  }
+
+  return results;
 };
 
 const createHold = async (userId: string, body: unknown): Promise<HoldResult> => {
@@ -511,4 +559,5 @@ const createHold = async (userId: string, body: unknown): Promise<HoldResult> =>
 export default {
   createHold,
   getBookingById,
+  listBookings,
 };

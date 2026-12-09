@@ -81,6 +81,21 @@ export async function getBookingById(bookingId: string): Promise<BookingDetail> 
   return (await response.json()) as BookingDetail;
 }
 
+export async function getMyBookings(): Promise<BookingDetail[]> {
+  const headers = await getAuthHeaders();
+  const response = await fetch(`${API_URL}/api/v1/bookings`, {
+    headers,
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, "Bookings could not be loaded."));
+  }
+
+  const data = (await response.json()) as { bookings?: BookingDetail[] };
+  return data.bookings ?? [];
+}
+
 export async function startCheckout(bookingId: string): Promise<CheckoutSessionResponse> {
   const headers = await getAuthHeaders();
   const response = await fetch(

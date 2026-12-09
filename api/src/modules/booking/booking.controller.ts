@@ -81,7 +81,46 @@ const getBooking = async (req: Request, res: Response) => {
   }
 };
 
+const listBookings = async (req: Request, res: Response) => {
+  const user = req.authUser;
+  if (!user) {
+    res.status(401).json({
+      error: {
+        code: "UNAUTHORIZED",
+        message: "Authentication is required.",
+      },
+    });
+    return;
+  }
+
+  const tripId = typeof req.query.tripId === "string" ? req.query.tripId : undefined;
+
+  try {
+    const bookings = await bookingService.listBookings(user.id, user.roles, tripId);
+    res.json({ bookings });
+  } catch (error) {
+    if (error instanceof BookingError) {
+      res.status(error.status).json({
+        error: {
+          code: error.code,
+          message: error.message,
+        },
+      });
+      return;
+    }
+
+    console.error("Failed to load bookings", error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Could not load bookings.",
+      },
+    });
+  }
+};
+
 export default {
   createHold,
   getBooking,
+  listBookings,
 };
