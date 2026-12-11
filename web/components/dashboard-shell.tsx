@@ -33,7 +33,8 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
     label: "Catalogue",
     items: [
       { href: "/dashboard/stations", label: "Stations & routes", icon: RoutesIcon },
-      { href: "/dashboard/trains", label: "Trains & schedules", icon: TrainIcon },
+      { href: "/dashboard/trains", label: "Trains & schedules", icon: TrainIcon, },
+      
     ],
   },
   {

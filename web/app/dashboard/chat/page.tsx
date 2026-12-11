@@ -12,6 +12,8 @@ type ChatMessage = {
   text: string;
 };
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
 export default function DashboardChatPage() {
   const [messages, setMessages] = React.useState<ChatMessage[]>([
     {
@@ -21,27 +23,39 @@ export default function DashboardChatPage() {
     },
   ]);
   const [input, setInput] = React.useState("");
+  const [isSending, setIsSending] = React.useState(false);
   const listRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
-  function handleSend(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSend(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const text = input.trim();
-    if (!text) return;
+    if (!text || isSending) return;
 
-    setMessages((prev) => [
-      ...prev,
-      { id: Date.now(), role: "user", text },
-      {
-        id: Date.now() + 1,
-        role: "assistant",
-        text: "Backend not connected yet. This is a placeholder response.",
-      },
-    ]);
+    setMessages((prev) => [...prev, { id: Date.now(), role: "user", text }]);
     setInput("");
+    setIsSending(true);
+
+    try {
+      const res = await fetch(`${API_URL}/api/v1/chats/general`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text }),
+      });
+      const data = (await res.json()) as { message?: string };
+      const reply = data.message || "No response.";
+      setMessages((prev) => [...prev, { id: Date.now() + 1, role: "assistant", text: reply }]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now() + 1, role: "assistant", text: "Could not get a response. Please try again." },
+      ]);
+    } finally {
+      setIsSending(false);
+    }
   }
 
   return (
@@ -51,7 +65,7 @@ export default function DashboardChatPage() {
           <Bot className="h-5 w-5" />
         </span>
         <div>
-          <h1 className="text-[2rem] font-semibold tracking-[-0.04em] text-signal-navy sm:text-[2.5rem]">
+          <h1 className="-mt-2 text-[2rem] font-semibold tracking-[-0.04em] text-signal-navy sm:text-[2.5rem]">
             Assistant
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-muted">
@@ -84,6 +98,13 @@ export default function DashboardChatPage() {
               </div>
             );
           })}
+          {isSending ? (
+            <div className="flex justify-start">
+              <div className="rounded-sm border border-track-mist bg-[#f4f6f3] px-4 py-3 text-sm text-muted">
+                Thinking...
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <form onSubmit={handleSend} className="border-t border-track-mist bg-white p-4">
@@ -103,11 +124,12 @@ export default function DashboardChatPage() {
               }}
               placeholder="Type a message..."
               rows={2}
-              className="min-h-[2.75rem] flex-1 resize-none rounded-sm border border-track-mist bg-white px-3 py-2 text-sm text-signal-navy outline-none transition-colors placeholder:text-muted/70 focus:border-signal-navy/40"
+              disabled={isSending}
+              className="min-h-[2.75rem] flex-1 resize-none rounded-sm border border-track-mist bg-white px-3 py-2 text-sm text-signal-navy outline-none transition-colors placeholder:text-muted/70 focus:border-signal-navy/40 disabled:opacity-60"
             />
-            <Button type="submit" disabled={!input.trim()} className="shrink-0">
+            <Button type="submit" disabled={!input.trim() || isSending} className="shrink-0">
               <Send className="h-4 w-4" />
-              Send
+              {isSending ? "Sending" : "Send"}
             </Button>
           </div>
           <p className="mt-2 font-mono text-[0.62rem] tracking-[0.04em] text-muted">

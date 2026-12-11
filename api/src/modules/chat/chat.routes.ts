@@ -16,8 +16,35 @@ const ai = new GoogleGenAI({apiKey: env.gemini_api_key})
 chatRouter.get('/general', async(req,res) =>{
 
     const interactions = await ai.interactions.create({
-        model: env.gemini_model,
+        model: env.gemini_model || "",
         input: 'How earth rotates'
+    })
+
+
+    console.log(interactions.output_text)
+
+
+    res.send(
+        {
+            message: interactions.output_text
+        }
+    )
+
+})
+
+
+chatRouter.post('/general', async(req,res) =>{
+
+    const message = req.body?.message || req.body?.text;
+
+    if (!message || typeof message !== "string") {
+        res.status(400).send({ message: "message is required" });
+        return;
+    }
+
+    const interactions = await ai.interactions.create({
+        model: env.gemini_model || "",
+        input: message
     })
 
 
@@ -38,7 +65,7 @@ chatRouter.get('/stream', async(req,res) =>{
 
 
     const stream = await ai.interactions.create({
-        model: env.gemini_model,
+        model: env.gemini_model || "",
         input: 'explain in one line: is potato fries healthy or not',
         stream: true
     })
