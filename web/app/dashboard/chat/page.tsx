@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Bot, Send } from "lucide-react";
 
+import { ChatMarkdown } from "@/components/chat-markdown";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -19,7 +20,7 @@ export default function DashboardChatPage() {
     {
       id: 1,
       role: "assistant",
-      text: "Hi. Ask a question about bookings, trains, or operations and I’ll help.",
+      text: "Hi. I can help with railway ticketing questions, including booking and policy FAQs.",
     },
   ]);
   const [input, setInput] = React.useState("");
@@ -69,7 +70,7 @@ export default function DashboardChatPage() {
             Assistant
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-muted">
-            Ask questions in plain language. Responses will be connected to the backend later.
+            Ask questions in plain language. Policy questions are answered using our internal FAQ.
           </p>
         </div>
       </header>
@@ -93,7 +94,11 @@ export default function DashboardChatPage() {
                       Assistant
                     </p>
                   ) : null}
-                  <p className="whitespace-pre-wrap">{message.text}</p>
+                  {isUser ? (
+                    <p className="whitespace-pre-wrap">{message.text}</p>
+                  ) : (
+                    <ChatMarkdown content={message.text} />
+                  )}
                 </div>
               </div>
             );

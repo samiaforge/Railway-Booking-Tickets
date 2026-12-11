@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { Router } from "express";
 import { getGeminiKey } from "../../config/env.ts";
+import { railwayFaq } from "./chat.faq.ts";
 
 
 
@@ -11,6 +12,19 @@ export const chatRouter = Router()
 const env = getGeminiKey()
 
 const ai = new GoogleGenAI({apiKey: env.gemini_api_key})
+
+const faqContext = railwayFaq
+    .map((item, index) => `${index + 1}. Q: ${item.question}\n   A: ${item.answer}`)
+    .join("\n");
+
+const systemPrompt = `You are the assistant for a railway ticket booking system.
+
+Use the internal FAQ below as the source of truth for policy/general questions. When a user's question matches or is closely related to an FAQ item, answer based on that FAQ. Be clear and concise.
+If the question is not covered by the FAQ, answer helpfully using general railway ticketing guidance, and say when something depends on system support or is not available.
+Do not invent refund, schedule, or policy exceptions that contradict the FAQ.
+
+Internal FAQ:
+${faqContext}`;
 
 
 chatRouter.get('/general', async(req,res) =>{
@@ -44,7 +58,7 @@ chatRouter.post('/general', async(req,res) =>{
 
     const interactions = await ai.interactions.create({
         model: env.gemini_model || "",
-        input: message
+        input: `${systemPrompt}\n\nUser question: ${message}`,
     })
 
 
@@ -53,7 +67,7 @@ chatRouter.post('/general', async(req,res) =>{
 
     res.send(
         {
-            message: interactions.output_text
+            message: interactions.output_text || "Sorry, I could not generate a response.",
         }
     )
 
