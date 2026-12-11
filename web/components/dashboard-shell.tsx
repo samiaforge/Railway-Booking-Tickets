@@ -43,6 +43,10 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
       { href: "/dashboard/exceptions", label: "Exceptions", icon: AlertIcon },
     ],
   },
+  {
+    label: "Tools",
+    items: [{ href: "/dashboard/chat", label: "Assistant", icon: ChatIcon }],
+  },
 ];
 
 function OverviewIcon() {
@@ -102,6 +106,15 @@ function AlertIcon() {
     <svg aria-hidden="true" viewBox="0 0 20 20" className="h-[1.1rem] w-[1.1rem] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
       <path d="M10 3.4 17 15.8H3z" strokeLinejoin="round" />
       <path d="M10 8v3.2M10 13.7v.1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ChatIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="h-[1.1rem] w-[1.1rem] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M4 5.2A2.2 2.2 0 0 1 6.2 3h7.6A2.2 2.2 0 0 1 16 5.2v5.6a2.2 2.2 0 0 1-2.2 2.2H7.1L4 16v-3.2V5.2Z" strokeLinejoin="round" />
+      <path d="M7 7.2h6M7 10h3.5" strokeLinecap="round" />
     </svg>
   );
 }
@@ -187,6 +200,7 @@ function getSectionLabel(pathname: string) {
   if (pathname.startsWith("/dashboard/trains")) return "Trains & schedules";
   if (pathname.startsWith("/dashboard/bookings")) return "All bookings";
   if (pathname.startsWith("/dashboard/exceptions")) return "Exceptions";
+  if (pathname.startsWith("/dashboard/chat")) return "Assistant";
   return "Overview";
 }
 

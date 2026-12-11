@@ -37,6 +37,12 @@ const modules = [
     description: "Inspect validated payments that could not be fulfilled.",
     status: "Planned",
   },
+  {
+    href: "/dashboard/chat",
+    label: "Assistant",
+    description: "Ask questions in a chat interface. Backend connection comes later.",
+    status: "Open now",
+  },
 ] as const;
 
 const statusLabels: Array<{
