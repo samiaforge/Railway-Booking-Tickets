@@ -42,29 +42,57 @@ export class PaymentError extends Error {
   }
 }
 
-function getWebUrl() {
-  return (process.env.WEB_URL || "http://localhost:3000").replace(/\/$/, "");
+function getServerHostUrl() {
+  const raw = process.env.SERVER_HOST_URL?.trim();
+  if (!raw) {
+    throw new PaymentError("PAYMENT_PROVIDER_ERROR", "Payment provider is not configured.", 502);
+  }
+
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new PaymentError("PAYMENT_PROVIDER_ERROR", "Payment provider is not configured.", 502);
+  }
+
+  const hostname = url.hostname.toLowerCase();
+  const isLocalHost = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  const isHttps = url.protocol === "https:";
+  const isLocalHttp = url.protocol === "http:" && isLocalHost;
+
+  if (!isHttps && !isLocalHttp) {
+    throw new PaymentError("PAYMENT_PROVIDER_ERROR", "Payment provider is not configured.", 502);
+  }
+
+  url.hash = "";
+  url.search = "";
+  return url.toString().replace(/\/$/, "");
 }
 
-function getApiUrl() {
-  return (
-    process.env.API_BASE_URL ||
-    process.env.API_URL ||
-    process.env.SERVER_HOST_URL ||
-    "http://localhost:5000"
-  ).replace(/\/$/, "");
-}
-
-function getSslCommerz() {
-  const storeId = process.env.SSLCOMMERZ_STORE_ID;
-  const storePass = process.env.SSLCOMMERZ_STORE_PASS;
-  const isLive = process.env.SSLCOMMERZ_STORE_IS_LIVE === "true";
+function getSslCommerzCredentials() {
+  const storeId = process.env.SSLCOMMERZ_STORE_ID?.trim();
+  const storePass = process.env.SSLCOMMERZ_STORE_PASS?.trim();
 
   if (!storeId || !storePass) {
     throw new PaymentError("PAYMENT_PROVIDER_ERROR", "Payment provider is not configured.", 502);
   }
 
-  return new SSLCommerzPayment(storeId, storePass, isLive);
+  return { storeId, storePass };
+}
+
+function getSslCommerz() {
+  const { storeId, storePass } = getSslCommerzCredentials();
+  const isLiveRaw = process.env.SSLCOMMERZ_STORE_IS_LIVE?.trim().toLowerCase();
+
+  // Sandbox-only mode: reject live configuration.
+  if (isLiveRaw === "true") {
+    throw new PaymentError("PAYMENT_PROVIDER_ERROR", "Payment provider is not configured.", 502);
+  }
+  if (isLiveRaw && isLiveRaw !== "false" && isLiveRaw !== "0") {
+    throw new PaymentError("PAYMENT_PROVIDER_ERROR", "Payment provider is not configured.", 502);
+  }
+
+  return new SSLCommerzPayment(storeId, storePass, false);
 }
 
 function asString(value: unknown) {
@@ -193,18 +221,17 @@ const initPayment = async (userId: string, rawBookingId: unknown) => {
   }
 
   const tranId = makeTranId();
-  const apiBase = getApiUrl();
-  const webBase = getWebUrl();
+  const serverHostUrl = getServerHostUrl();
   const bookingQuery = `?bookingId=${encodeURIComponent(String(booking._id))}`;
 
   const data = {
     total_amount: toGatewayAmount(amountMinor),
     currency: "BDT",
     tran_id: tranId,
-    success_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/success${bookingQuery}`,
-    fail_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/fail${bookingQuery}`,
-    cancel_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/cancel${bookingQuery}`,
-    ipn_url: `${process.env.SERVER_HOST_URL}/api/v1/payments/ipn`,
+    success_url: `${serverHostUrl}/api/v1/payments/success${bookingQuery}`,
+    fail_url: `${serverHostUrl}/api/v1/payments/fail${bookingQuery}`,
+    cancel_url: `${serverHostUrl}/api/v1/payments/cancel${bookingQuery}`,
+    ipn_url: `${serverHostUrl}/api/v1/payments/ipn`,
     shipping_method: "NO",
     product_name: "Train ticket",
     product_category: "Ticket",
@@ -340,18 +367,11 @@ const initPayment = async (userId: string, rawBookingId: unknown) => {
     throw new PaymentError("HOLD_EXPIRED", "This booking is no longer awaiting payment.", 409);
   }
 
-  // webBase kept for clarity/future use; redirect URLs use API base for gateway callbacks.
-  void webBase;
-
   return { gatewayUrl };
 };
 
 async function validateWithSslCommerz(valId: string) {
-  const storeId = process.env.SSLCOMMERZ_STORE_ID;
-  const storePass = process.env.SSLCOMMERZ_STORE_PASS;
-  if (!storeId || !storePass) {
-    throw new PaymentError("PAYMENT_PROVIDER_ERROR", "Payment provider is not configured.", 502);
-  }
+  const { storeId, storePass } = getSslCommerzCredentials();
 
   const url = new URL("https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php");
   url.searchParams.set("val_id", valId);
