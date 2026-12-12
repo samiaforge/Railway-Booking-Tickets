@@ -98,13 +98,11 @@ export async function getMyBookings(): Promise<BookingDetail[]> {
 
 export async function startCheckout(bookingId: string): Promise<CheckoutSessionResponse> {
   const headers = await getAuthHeaders();
-  const response = await fetch(
-    `${API_URL}/api/v1/payments/init?bookingId=${encodeURIComponent(bookingId)}`,
-    {
-      method: "GET",
-      headers,
-    },
-  );
+  const response = await fetch(`${API_URL}/api/v1/payments/checkout-session`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ bookingId }),
+  });
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response, "Payment could not be started."));

@@ -36,7 +36,7 @@ const initPayment = async (req: Request, res: Response) => {
 
   try {
     const body = getBody(req);
-    const bookingId = body.bookingId ?? (typeof req.query.bookingId === "string" ? req.query.bookingId : undefined);
+    const bookingId = body.bookingId;
     const result = await paymentService.initPayment(user.id, bookingId);
     return res.status(200).json(result);
   } catch (error) {

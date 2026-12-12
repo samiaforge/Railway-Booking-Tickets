@@ -101,7 +101,7 @@ export function requireRole(allowedRoles: string[]) {
       res.status(403).json({
         error: {
           code: "FORBIDDEN",
-          message: "You do not have permission to manage trains.",
+          message: "You do not have permission to perform this action.",
         },
       });
       return;
