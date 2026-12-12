@@ -6,6 +6,7 @@ import { Bot, Send } from "lucide-react";
 import { ChatMarkdown } from "@/components/chat-markdown";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { getAuthHeaders } from "@/lib/admin-api";
 
 type ChatMessage = {
   id: number;
@@ -41,18 +42,23 @@ export default function DashboardChatPage() {
     setIsSending(true);
 
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`${API_URL}/api/v1/chats/general`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...headers },
         body: JSON.stringify({ message: text }),
       });
-      const data = (await res.json()) as { message?: string };
+      const data = (await res.json()) as { message?: string; error?: { message?: string } };
+      if (!res.ok) {
+        throw new Error(data.error?.message || data.message || "Could not get a response.");
+      }
       const reply = data.message || "No response.";
       setMessages((prev) => [...prev, { id: Date.now() + 1, role: "assistant", text: reply }]);
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not get a response. Please try again.";
       setMessages((prev) => [
         ...prev,
-        { id: Date.now() + 1, role: "assistant", text: "Could not get a response. Please try again." },
+        { id: Date.now() + 1, role: "assistant", text: message },
       ]);
     } finally {
       setIsSending(false);
@@ -70,7 +76,7 @@ export default function DashboardChatPage() {
             Assistant
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-muted">
-            Ask questions in plain language. Policy questions are answered using our internal FAQ.
+            Ask questions in plain language. Policy answers use our FAQ, and account questions can use your booking/payment data.
           </p>
         </div>
       </header>

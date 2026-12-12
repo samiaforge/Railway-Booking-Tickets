@@ -45,11 +45,11 @@ async function getJwtToken() {
   return data.token ?? null;
 }
 
-async function getAuthHeaders() {
+export async function getAuthHeaders() {
   const token = await getJwtToken();
 
   if (!token) {
-    throw new Error("Please sign in with an operator or admin account.");
+    throw new Error("Please sign in to continue.");
   }
 
   return {

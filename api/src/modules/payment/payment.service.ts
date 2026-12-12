@@ -319,6 +319,8 @@ const initPayment = async (userId: string, rawBookingId: unknown) => {
       }
     }
     if (error instanceof PaymentError) throw error;
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error("SSLCommerz init failed", { bookingId: String(booking._id), detail });
     throw new PaymentError("PAYMENT_PROVIDER_ERROR", "Could not start payment session.", 502);
   }
 

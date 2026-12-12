@@ -39,6 +39,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   const token = getBearerToken(req.headers.authorization);
 
   if (!token) {
+    console.warn("[auth] missing bearer token", { method: req.method, path: req.originalUrl, hasAuthHeader: Boolean(req.headers.authorization) });
     res.status(401).json({
       error: {
         code: "UNAUTHORIZED",
@@ -53,6 +54,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     const payload = result.payload;
 
     if (!payload?.sub) {
+      console.warn("[auth] token payload missing sub", { method: req.method, path: req.originalUrl });
       res.status(401).json({
         error: {
           code: "UNAUTHORIZED",
@@ -69,7 +71,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
     next();
   } catch (error) {
-    console.error("Failed to verify token", error);
+    console.error("[auth] token verification failed", { method: req.method, path: req.originalUrl, message: error instanceof Error ? error.message : String(error) });
     res.status(401).json({
       error: {
         code: "UNAUTHORIZED",
