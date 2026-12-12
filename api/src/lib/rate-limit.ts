@@ -6,12 +6,18 @@ type RateLimitOptions = {
   key: (req: Request) => string | null;
 };
 
+type RateLimitRule = RateLimitOptions & {
+  name: string;
+  message: string;
+};
+
 type Bucket = {
   timestamps: number[];
 };
 
 const buckets = new Map<string, Bucket>();
 let requestsSinceSweep = 0;
+const TEN_MINUTES_MS = 10 * 60 * 1000;
 
 function prune(bucket: Bucket, now: number, windowMs: number) {
   const cutoff = now - windowMs;
@@ -100,54 +106,115 @@ function getClientIp(req: Request) {
   return "unknown";
 }
 
-const TEN_MINUTES_MS = 10 * 60 * 1000;
+function sendRateLimitResponse(res: Response, message: string, retryAfterSeconds: number) {
+  res.setHeader("Retry-After", String(retryAfterSeconds));
+  res.status(429).json({
+    error: {
+      code: "RATE_LIMITED",
+      message,
+    },
+  });
+}
 
-export function chatRateLimit(req: Request, res: Response, next: NextFunction) {
-  const now = Date.now();
-  sweepStaleBuckets(now, TEN_MINUTES_MS);
+export function createRateLimit(rule: RateLimitRule) {
+  return function rateLimitMiddleware(req: Request, res: Response, next: NextFunction) {
+    const now = Date.now();
+    sweepStaleBuckets(now, rule.windowMs);
 
-  const ipOptions: RateLimitOptions = {
+    const result = checkLimit(rule, req, now);
+    if (result.limited) {
+      sendRateLimitResponse(res, rule.message, result.retryAfterSeconds);
+      return;
+    }
+
+    if (result.key) {
+      recordHit(result.key, now, rule.windowMs);
+    }
+
+    next();
+  };
+}
+
+export function createCombinedRateLimit(rules: RateLimitRule[]) {
+  return function combinedRateLimitMiddleware(req: Request, res: Response, next: NextFunction) {
+    const now = Date.now();
+    for (const rule of rules) {
+      sweepStaleBuckets(now, rule.windowMs);
+    }
+
+    const checked = rules.map((rule) => ({ rule, result: checkLimit(rule, req, now) }));
+    const limited = checked.find((entry) => entry.result.limited);
+    if (limited && limited.result.limited) {
+      sendRateLimitResponse(res, limited.rule.message, limited.result.retryAfterSeconds);
+      return;
+    }
+
+    // Record hits only when all applicable checks pass.
+    for (const entry of checked) {
+      if (entry.result.key) {
+        recordHit(entry.result.key, now, entry.rule.windowMs);
+      }
+    }
+
+    next();
+  };
+}
+
+export const authRateLimit = createRateLimit({
+  name: "auth-ip",
+  windowMs: TEN_MINUTES_MS,
+  max: 60,
+  key: (req) => `auth:ip:${getClientIp(req)}`,
+  message: "Too many authentication requests. Please try again later.",
+});
+
+export const checkoutSessionRateLimit = createCombinedRateLimit([
+  {
+    name: "payment-checkout-ip",
+    windowMs: TEN_MINUTES_MS,
+    max: 20,
+    key: (req) => `payment-checkout:ip:${getClientIp(req)}`,
+    message: "Too many payment requests. Please try again later.",
+  },
+  {
+    name: "payment-checkout-user",
+    windowMs: TEN_MINUTES_MS,
+    max: 5,
+    key: (req) => (req.authUser?.id ? `payment-checkout:user:${req.authUser.id}` : null),
+    message: "Too many payment requests. Please try again later.",
+  },
+]);
+
+export const holdRateLimit = createCombinedRateLimit([
+  {
+    name: "booking-hold-ip",
     windowMs: TEN_MINUTES_MS,
     max: 30,
-    key: (r) => `chat:ip:${getClientIp(r)}`,
-  };
-
-  const userOptions: RateLimitOptions = {
+    key: (req) => `booking-hold:ip:${getClientIp(req)}`,
+    message: "Too many hold requests. Please try again later.",
+  },
+  {
+    name: "booking-hold-user",
     windowMs: TEN_MINUTES_MS,
     max: 10,
-    key: (r) => (r.authUser?.id ? `chat:user:${r.authUser.id}` : null),
-  };
+    key: (req) => (req.authUser?.id ? `booking-hold:user:${req.authUser.id}` : null),
+    message: "Too many hold requests. Please try again later.",
+  },
+]);
 
-  const ipLimit = checkLimit(ipOptions, req, now);
-  if (ipLimit.limited) {
-    res.setHeader("Retry-After", String(ipLimit.retryAfterSeconds));
-    res.status(429).json({
-      error: {
-        code: "RATE_LIMITED",
-        message: "Too many chat requests. Please try again later.",
-      },
-    });
-    return;
-  }
-
-  const userLimit = checkLimit(userOptions, req, now);
-  if (userLimit.limited) {
-    res.setHeader("Retry-After", String(userLimit.retryAfterSeconds));
-    res.status(429).json({
-      error: {
-        code: "RATE_LIMITED",
-        message: "Too many chat requests. Please try again later.",
-      },
-    });
-    return;
-  }
-
-  if (ipLimit.key) {
-    recordHit(ipLimit.key, now, ipOptions.windowMs);
-  }
-  if (userLimit.key) {
-    recordHit(userLimit.key, now, userOptions.windowMs);
-  }
-
-  next();
-}
+export const chatRateLimit = createCombinedRateLimit([
+  {
+    name: "chat-ip",
+    windowMs: TEN_MINUTES_MS,
+    max: 30,
+    key: (req) => `chat:ip:${getClientIp(req)}`,
+    message: "Too many chat requests. Please try again later.",
+  },
+  {
+    name: "chat-user",
+    windowMs: TEN_MINUTES_MS,
+    max: 10,
+    key: (req) => (req.authUser?.id ? `chat:user:${req.authUser.id}` : null),
+    message: "Too many chat requests. Please try again later.",
+  },
+]);

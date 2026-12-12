@@ -1,11 +1,12 @@
 ﻿import { Router } from "express";
 import { requireAuth } from "../../lib/require-auth.ts";
+import { holdRateLimit } from "../../lib/rate-limit.ts";
 import bookingController from "./booking.controller.ts";
 import { bookingsCollection } from "./booking.model.ts";
 
 export const bookingRouter = Router();
 
-bookingRouter.post("/hold", requireAuth, bookingController.createHold);
+bookingRouter.post("/hold", requireAuth, holdRateLimit, bookingController.createHold);
 bookingRouter.get("/", requireAuth, bookingController.listBookings);
 
 

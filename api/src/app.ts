@@ -2,6 +2,7 @@ import cors from "cors";
 import express, { type Express, type Request, type Response } from "express";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth.ts";
+import { authRateLimit } from "./lib/rate-limit.ts";
 import router from "./routes/index.ts";
 
 const app: Express = express();
@@ -17,7 +18,7 @@ app.use(
 );
 
 // Better Auth handler must be mounted before express.json().
-app.all("/api/auth/*splat", toNodeHandler(auth));
+app.all("/api/auth/*splat", authRateLimit, toNodeHandler(auth));
 
 
 // Parse URL-encoded bodies (e.g., HTML form submissions)
