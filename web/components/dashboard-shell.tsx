@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { authClient } from "@/lib/auth-client";
-import { roleLabel } from "@/lib/roles";
+import { hasStaffRole, roleLabel } from "@/lib/roles";
 
 type SessionUser = {
   id?: string;
@@ -21,7 +21,7 @@ type NavItem = {
   icon: React.ComponentType;
 };
 
-const navGroups: Array<{ label: string; items: NavItem[] }> = [
+const staffNavGroups: Array<{ label: string; items: NavItem[] }> = [
   {
     label: "Manage",
     items: [
@@ -47,6 +47,16 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
   {
     label: "Tools",
     items: [{ href: "/dashboard/chat", label: "Assistant", icon: ChatIcon }],
+  },
+];
+
+const passengerNavGroups: Array<{ label: string; items: NavItem[] }> = [
+  {
+    label: "Passenger",
+    items: [
+      { href: "/dashboard", label: "Overview", icon: OverviewIcon },
+      { href: "/dashboard/chat", label: "Assistant", icon: ChatIcon },
+    ],
   },
 ];
 
@@ -230,6 +240,11 @@ function SidebarPanel({
 }) {
   const pathname = usePathname();
   const displayName = user?.name || user?.email || "Not signed in";
+  const navGroups = sessionReady
+    ? hasStaffRole(user?.role)
+      ? staffNavGroups
+      : passengerNavGroups
+    : [];
 
   return (
     <>

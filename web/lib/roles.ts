@@ -18,6 +18,17 @@ export const USER_ROLES = [
 
 export type UserRole = (typeof USER_ROLES)[number]["value"];
 
+export function sessionRoles(role: string | null | undefined) {
+  return (role ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+export function hasStaffRole(role: string | null | undefined) {
+  return sessionRoles(role).some((item) => item === "admin" || item === "operator");
+}
+
 export function normalizeRole(role: string | null | undefined): UserRole {
   if (role === "operator" || role === "admin") {
     return role;
