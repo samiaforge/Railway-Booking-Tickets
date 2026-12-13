@@ -28,8 +28,8 @@ const modules = [
   {
     href: "/dashboard/bookings",
     label: "All bookings",
-    description: "Review every booking read-only with optional trip filters.",
-    status: "Planned",
+    description: "Review every booking read-only, newest first.",
+    status: "Open now",
   },
   {
     href: "/dashboard/exceptions",
