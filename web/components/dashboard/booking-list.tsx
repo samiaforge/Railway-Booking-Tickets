@@ -1,12 +1,10 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { loadBookings, type BookingPagination } from "@/lib/booking-data";
-import { authClient } from "@/lib/auth-client";
-import { hasStaffRole } from "@/lib/roles";
 import { formatBdt, formatDuration, formatJourneyDate } from "@/lib/trip-utils";
 import type { BookingDetail } from "@/types/booking";
 
@@ -106,7 +104,6 @@ export function BookingList({ page }: { page: number }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { data: session, isPending } = authClient.useSession();
 
   const [bookings, setBookings] = React.useState<BookingDetail[]>([]);
   const [pagination, setPagination] = React.useState<BookingPagination | null>(null);
@@ -115,14 +112,7 @@ export function BookingList({ page }: { page: number }) {
   const [reloadKey, setReloadKey] = React.useState(0);
   const [refreshing, startTransition] = React.useTransition();
 
-  const isStaff = hasStaffRole(session?.user.role);
-  const sessionReady = !isPending;
-
   React.useEffect(() => {
-    if (!isStaff) {
-      return;
-    }
-
     let active = true;
 
     void (async () => {
@@ -137,7 +127,7 @@ export function BookingList({ page }: { page: number }) {
     return () => {
       active = false;
     };
-  }, [isStaff, page, reloadKey]);
+  }, [page, reloadKey]);
 
   function refresh() {
     setIsLoading(true);
@@ -159,25 +149,6 @@ export function BookingList({ page }: { page: number }) {
   const currentPage = pagination?.page ?? page;
   const pageCount = pagination?.totalPages ?? 0;
   const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
-
-  if (!sessionReady) {
-    return (
-      <div className="mt-8" aria-busy="true">
-        <p className="text-sm text-muted">Loading bookings...</p>
-      </div>
-    );
-  }
-
-  if (!isStaff) {
-    return (
-      <div className="mt-8 border-l-2 border-signal-amber bg-white px-4 py-3">
-        <p className="text-sm leading-6 text-muted">
-          <span className="font-medium text-signal-navy">Operator or admin access required.</span>{" "}
-          Sign in with a staff account to review all bookings.
-        </p>
-      </div>
-    );
-  }
 
   return (
     <div className="mt-8">
@@ -272,10 +243,10 @@ export function BookingList({ page }: { page: number }) {
 
                     <td className="px-5 py-4">
                       <p className="text-sm font-medium text-signal-navy">
-                        {booking.trainName || "—"}
+                        {booking.trainName || "â€”"}
                       </p>
                       <p className="mt-0.5 font-mono text-[0.72rem] text-muted">
-                        {booking.trainNumber || "—"}
+                        {booking.trainNumber || "â€”"}
                       </p>
                     </td>
 
@@ -287,7 +258,7 @@ export function BookingList({ page }: { page: number }) {
                             {booking.origin.code}
                           </span>
                         ) : null}
-                        <span className="mx-1.5 text-muted">→</span>
+                        <span className="mx-1.5 text-muted">â†’</span>
                         {booking.destination.name}
                         {booking.destination.code ? (
                           <span className="ml-1 font-mono text-[0.7rem] text-muted">
@@ -296,9 +267,9 @@ export function BookingList({ page }: { page: number }) {
                         ) : null}
                       </p>
                       <p className="mt-1 whitespace-nowrap font-mono text-[0.72rem] text-muted">
-                        {formatJourneyDate(booking.journeyDate)} · {booking.departureTime}–
+                        {formatJourneyDate(booking.journeyDate)} Â· {booking.departureTime}â€“
                         {booking.arrivalTime}
-                        {booking.arrivalDayOffset > 0 ? ` (+${booking.arrivalDayOffset}d)` : ""} ·{" "}
+                        {booking.arrivalDayOffset > 0 ? ` (+${booking.arrivalDayOffset}d)` : ""} Â·{" "}
                         {formatDuration(booking.durationMinutes)}
                       </p>
                     </td>
@@ -327,7 +298,7 @@ export function BookingList({ page }: { page: number }) {
         <div className="flex flex-col gap-3 border-t border-track-mist px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted">
             {pagination
-              ? `Page ${pagination.page} of ${pagination.totalPages} · Showing ${bookings.length} of ${pagination.totalItems}`
+              ? `Page ${pagination.page} of ${pagination.totalPages} Â· Showing ${bookings.length} of ${pagination.totalItems}`
               : "Showing bookings. This view is read-only."}
           </p>
 
@@ -380,3 +351,4 @@ export function BookingList({ page }: { page: number }) {
     </div>
   );
 }
+

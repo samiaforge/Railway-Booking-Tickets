@@ -106,7 +106,7 @@ function RoleBadge({ role }: { role?: string | null }) {
 }
 
 export default function DashboardUsersPage() {
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [users, setUsers] = React.useState<AdminUser[]>([]);
   const [total, setTotal] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
@@ -117,21 +117,33 @@ export default function DashboardUsersPage() {
   const [searchField, setSearchField] = React.useState<SearchField>("email");
   const [updatingId, setUpdatingId] = React.useState<string | null>(null);
 
+  const isAdmin = normalizeRole(session?.user?.role) === "admin";
+  const authReady = !isPending;
+
   function applyUsers(nextUsers: AdminUser[], nextTotal: number) {
     setUsers(nextUsers);
     setTotal(nextTotal);
   }
 
   React.useEffect(() => {
+    if (!authReady || !isAdmin) {
+      return;
+    }
+
     let active = true;
 
-    requestUsers("", "email").then(({ data, error }) => {
+    void (async () => {
+      setLoading(true);
+      setListError(null);
+
+      const { data, error } = await requestUsers("", "email");
       if (!active) {
         return;
       }
 
       if (error) {
         setListError(error.message || "Could not load users.");
+        applyUsers([], 0);
       } else {
         applyUsers(
           (data?.users ?? []).map((user) => ({
@@ -147,14 +159,18 @@ export default function DashboardUsersPage() {
       }
 
       setLoading(false);
-    });
+    })();
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [authReady, isAdmin]);
 
   async function loadUsers(nextSearch = search, nextField = searchField) {
+    if (!isAdmin) {
+      return;
+    }
+
     setLoading(true);
     setListError(null);
     setActionError(null);
@@ -194,7 +210,14 @@ export default function DashboardUsersPage() {
   async function handleRoleChange(user: AdminUser, nextRole: UserRole) {
     const currentRole = normalizeRole(user.role);
 
-    if (nextRole === currentRole || updatingId) {
+    if (!isAdmin || nextRole === currentRole || updatingId) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Change role for ${user.name || user.email} (${user.email}) from ${roleLabel(currentRole)} to ${roleLabel(nextRole)}?`,
+    );
+    if (!confirmed) {
       return;
     }
 
@@ -222,6 +245,37 @@ export default function DashboardUsersPage() {
 
   const ownUserId = session?.user?.id;
 
+  if (!authReady) {
+    return (
+      <div className="mx-auto max-w-6xl" aria-busy="true">
+        <p className="font-mono text-[0.68rem] tracking-[0.12em] text-muted">Manage</p>
+        <h1 className="mt-3 text-[2rem] font-semibold tracking-[-0.04em] text-signal-navy sm:text-[2.5rem]">
+          Users &amp; roles
+        </h1>
+        <p className="mt-3 text-sm text-muted">Checking access...</p>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="mx-auto max-w-6xl">
+        <header className="max-w-2xl">
+          <p className="font-mono text-[0.68rem] tracking-[0.12em] text-muted">Manage</p>
+          <h1 className="mt-3 text-[2rem] font-semibold tracking-[-0.04em] text-signal-navy sm:text-[2.5rem]">
+            Users &amp; roles
+          </h1>
+        </header>
+        <div className="mt-6 border-l-2 border-signal-amber bg-white px-4 py-3">
+          <p className="text-sm leading-6 text-muted">
+            <span className="font-medium text-signal-navy">Admin access required.</span>{" "}
+            Only administrators can view accounts or change roles.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-6xl">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -237,14 +291,6 @@ export default function DashboardUsersPage() {
           {total} {total === 1 ? "account" : "accounts"}
         </p>
       </header>
-
-      <div className="mt-6 flex gap-3 border-l-2 border-signal-amber bg-white px-4 py-3">
-        <p className="text-sm leading-6 text-muted">
-          <span className="font-medium text-signal-navy">Temporary access.</span>{" "}
-          This page is not restricted yet. Role changes still require an admin session and are
-          enforced by the Better Auth admin API.
-        </p>
-      </div>
 
       <form
         onSubmit={handleSearch}

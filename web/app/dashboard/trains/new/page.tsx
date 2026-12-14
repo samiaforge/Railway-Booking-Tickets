@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TimeSelect } from "@/components/ui/time-select";
 import { createTrain, type Train, type TrainInput } from "@/lib/trains-api";
+import { StaffAccessGate } from "@/components/dashboard/staff-access-gate";
 
 type TrainForm = Omit<TrainInput, "fareBdt"> & {
   fareBdt: string;
@@ -38,7 +39,7 @@ function formatBdt(amountMinor: number) {
   return `BDT ${(amountMinor / 100).toFixed(2)}`;
 }
 
-export default function NewTrainPage() {
+function NewTrainPageContent() {
   const [train, setTrain] = React.useState<TrainForm>(emptyTrain);
   const [savedTrain, setSavedTrain] = React.useState<Train | null>(null);
   const [errorMessage, setErrorMessage] = React.useState("");
@@ -351,3 +352,12 @@ export default function NewTrainPage() {
     </div>
   );
 }
+
+export default function NewTrainPage() {
+  return (
+    <StaffAccessGate>
+      <NewTrainPageContent />
+    </StaffAccessGate>
+  );
+}
+

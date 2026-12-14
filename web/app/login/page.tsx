@@ -2,10 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
+import { Suspense } from "react";
 import { SiteNavbar } from "@/components/site-navbar";
 import { authClient } from "@/lib/auth-client";
+
+function safeNextPath(value: string | null) {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+    return "/";
+  }
+  return value;
+}
 
 function GoogleIcon() {
   return (
@@ -30,8 +38,10 @@ function GoogleIcon() {
   );
 }
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = safeNextPath(searchParams.get("next"));
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -55,7 +65,7 @@ export default function LoginPage() {
       return;
     }
 
-    router.push("/");
+    router.push(nextPath);
     router.refresh();
   }
 
@@ -64,7 +74,7 @@ export default function LoginPage() {
     setGoogleLoading(true);
     const { error: googleError } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: "/",
+      callbackURL: nextPath,
     });
     if (googleError) {
       setGoogleLoading(false);
@@ -188,7 +198,7 @@ export default function LoginPage() {
             <p className="mt-6 text-sm text-muted">
               Don&apos;t have an account?{" "}
               <Link
-                href="/register"
+                href={nextPath === "/" ? "/register" : `/register?next=${encodeURIComponent(nextPath)}`}
                 className="font-medium text-signal-navy underline decoration-track-mist underline-offset-4 transition-colors hover:decoration-signal-navy"
               >
                 Create account
@@ -198,5 +208,13 @@ export default function LoginPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-svh bg-white" />}>
+      <LoginPageContent />
+    </Suspense>
   );
 }

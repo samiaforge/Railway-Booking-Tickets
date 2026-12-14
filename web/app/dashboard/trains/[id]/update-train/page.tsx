@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -31,6 +31,7 @@ import {
   type Train,
   type TrainInput,
 } from "@/lib/trains-api";
+import { StaffAccessGate } from "@/components/dashboard/staff-access-gate";
 
 type TrainForm = Omit<TrainInput, "fareBdt"> & {
   fareBdt: string;
@@ -60,7 +61,7 @@ function toTrainForm(train: Train): TrainForm {
   };
 }
 
-export default function EditTrainPage() {
+function EditTrainPageContent() {
   const params = useParams<{ id: string }>();
   const [train, setTrain] = React.useState<TrainForm>(emptyTrain);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -376,3 +377,12 @@ export default function EditTrainPage() {
     </div>
   );
 }
+
+export default function EditTrainPage() {
+  return (
+    <StaffAccessGate>
+      <EditTrainPageContent />
+    </StaffAccessGate>
+  );
+}
+

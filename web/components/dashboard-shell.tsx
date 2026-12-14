@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { authClient } from "@/lib/auth-client";
-import { hasStaffRole, roleLabel } from "@/lib/roles";
+import { hasStaffRole, normalizeRole, roleLabel } from "@/lib/roles";
 
 type SessionUser = {
   id?: string;
@@ -240,9 +240,15 @@ function SidebarPanel({
 }) {
   const pathname = usePathname();
   const displayName = user?.name || user?.email || "Not signed in";
+  const isAdmin = normalizeRole(user?.role) === "admin";
   const navGroups = sessionReady
     ? hasStaffRole(user?.role)
       ? staffNavGroups
+          .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => item.href !== "/dashboard/users" || isAdmin),
+          }))
+          .filter((group) => group.items.length > 0)
       : passengerNavGroups
     : [];
 

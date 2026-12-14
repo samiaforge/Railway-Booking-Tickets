@@ -1,6 +1,8 @@
 import { IBM_Plex_Mono, Inter } from "next/font/google"
+import { Suspense } from "react"
 
 import "./globals.css"
+import { AuthGuard } from "@/components/auth-guard"
 import { ThemeProvider } from "@/components/theme-provider"
 
 const fontSans = Inter({
@@ -26,7 +28,11 @@ export default function RootLayout({
       className={`${fontSans.variable} ${fontMono.variable} font-sans antialiased`}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <Suspense fallback={null}>
+            <AuthGuard>{children}</AuthGuard>
+          </Suspense>
+        </ThemeProvider>
       </body>
     </html>
   )

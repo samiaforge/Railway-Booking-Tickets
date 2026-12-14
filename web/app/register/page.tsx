@@ -1,8 +1,9 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import * as React from "react";
 import { SiteNavbar } from "@/components/site-navbar";
 import { authClient } from "@/lib/auth-client";
@@ -30,7 +31,16 @@ function GoogleIcon() {
   );
 }
 
-export default function RegisterPage() {
+function safeNextPath(value: string | null) {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+    return "/";
+  }
+  return value;
+}
+
+function RegisterPageContent() {
+  const searchParams = useSearchParams();
+  const nextPath = safeNextPath(searchParams.get("next"));
   const router = useRouter();
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -57,7 +67,7 @@ export default function RegisterPage() {
       return;
     }
 
-    router.push("/");
+    router.push(nextPath);
     router.refresh();
   }
 
@@ -66,7 +76,7 @@ export default function RegisterPage() {
     setGoogleLoading(true);
     const { error: googleError } = await authClient.signIn.social({
       provider: "google",
-      callbackURL: "/",
+      callbackURL: nextPath,
     });
     if (googleError) {
       setGoogleLoading(false);
@@ -205,7 +215,7 @@ export default function RegisterPage() {
             <p className="mt-6 text-sm text-muted">
               Already have an account?{" "}
               <Link
-                href="/login"
+                href={nextPath === "/" ? "/login" : `/login?next=${encodeURIComponent(nextPath)}`}
                 className="font-medium text-signal-navy underline decoration-track-mist underline-offset-4 transition-colors hover:decoration-signal-navy"
               >
                 Sign in
@@ -217,3 +227,12 @@ export default function RegisterPage() {
     </div>
   );
 }
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-svh bg-white" />}>
+      <RegisterPageContent />
+    </Suspense>
+  );
+}
+

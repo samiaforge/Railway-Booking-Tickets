@@ -287,22 +287,7 @@ export function AdminDashboardOverview() {
         </ul>
       </section>
 
-      <section className="mt-9 max-w-3xl">
-        <h2 className="text-base font-semibold text-signal-navy">Role model</h2>
-        <p className="mt-1 text-sm text-muted">
-          Public sign-up always starts as a passenger. Staff roles are assigned from user
-          management.
-        </p>
-
-        <dl className="mt-4 divide-y divide-track-mist border-y border-track-mist">
-          {USER_ROLES.map((role) => (
-            <div key={role.value} className="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:gap-6">
-              <dt className="text-sm font-medium text-signal-navy">{role.label}</dt>
-              <dd className="text-sm leading-6 text-muted">{role.summary}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      
     </div>
   );
 }

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { deleteTrain, getTrains, type Train } from "@/lib/trains-api";
+import { StaffAccessGate } from "@/components/dashboard/staff-access-gate";
 
 function formatBdt(amountMinor: number) {
   return `BDT ${(amountMinor / 100).toFixed(2)}`;
@@ -38,7 +39,7 @@ function getTrainCountLabel(count: number, isLoading: boolean, hasError: boolean
   return `${count} train${count === 1 ? "" : "s"} found`;
 }
 
-export default function DashboardTrainsPage() {
+function DashboardTrainsPageContent() {
   const [trains, setTrains] = React.useState<Train[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState("");
@@ -265,3 +266,12 @@ export default function DashboardTrainsPage() {
     </div>
   );
 }
+
+export default function DashboardTrainsPage() {
+  return (
+    <StaffAccessGate>
+      <DashboardTrainsPageContent />
+    </StaffAccessGate>
+  );
+}
+

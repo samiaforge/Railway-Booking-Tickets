@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { getTrain, type Train } from "@/lib/trains-api";
+import { StaffAccessGate } from "@/components/dashboard/staff-access-gate";
 
 function formatBdt(amountMinor: number) {
   return `BDT ${(amountMinor / 100).toFixed(2)}`;
@@ -27,7 +28,7 @@ function formatSeatsLeft(count: number) {
   return `${count} seat${count === 1 ? "" : "s"} left`;
 }
 
-export default function ViewTrainPage() {
+function ViewTrainPageContent() {
   const params = useParams<{ id: string }>();
   const [train, setTrain] = React.useState<Train | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -211,3 +212,12 @@ export default function ViewTrainPage() {
     </div>
   );
 }
+
+export default function ViewTrainPage() {
+  return (
+    <StaffAccessGate>
+      <ViewTrainPageContent />
+    </StaffAccessGate>
+  );
+}
+
