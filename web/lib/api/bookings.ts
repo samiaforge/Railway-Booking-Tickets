@@ -5,6 +5,19 @@ import type {
   HoldResponse,
 } from "@/types/booking";
 
+export type BookingPagination = {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  hasNext: boolean;
+};
+
+export type BookingsPageResult = {
+  bookings: BookingDetail[];
+  pagination: BookingPagination;
+};
+
 type ApiErrorBody = {
   error?: {
     message?: string;
@@ -81,19 +94,68 @@ export async function getBookingById(bookingId: string): Promise<BookingDetail> 
   return (await response.json()) as BookingDetail;
 }
 
-export async function getMyBookings(): Promise<BookingDetail[]> {
+function normalizePagination(value: unknown): BookingPagination | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+
+  const p = value as Record<string, unknown>;
+  const { page, pageSize, totalItems, totalPages, hasNext } = p;
+
+  if (
+    typeof page !== "number" ||
+    !Number.isInteger(page) ||
+    typeof pageSize !== "number" ||
+    !Number.isInteger(pageSize) ||
+    typeof totalItems !== "number" ||
+    !Number.isInteger(totalItems) ||
+    typeof totalPages !== "number" ||
+    !Number.isInteger(totalPages) ||
+    typeof hasNext !== "boolean"
+  ) {
+    return null;
+  }
+
+  return { page, pageSize, totalItems, totalPages, hasNext };
+}
+
+export async function getBookingsPage(
+  page: number,
+  pageSize: number,
+): Promise<BookingsPageResult> {
   const headers = await getAuthHeaders();
-  const response = await fetch(`${API_URL}/api/v1/bookings`, {
-    headers,
-    cache: "no-store",
-  });
+  const response = await fetch(
+    `${API_URL}/api/v1/bookings?page=${encodeURIComponent(String(page))}&pageSize=${encodeURIComponent(String(pageSize))}`,
+    {
+      headers,
+      cache: "no-store",
+    },
+  );
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response, "Bookings could not be loaded."));
   }
 
-  const data = (await response.json()) as { bookings?: BookingDetail[] };
-  return data.bookings ?? [];
+  const data = (await response.json()) as {
+    bookings?: BookingDetail[];
+    pagination?: unknown;
+  };
+
+  const bookings = Array.isArray(data.bookings) ? data.bookings : [];
+  const pagination = normalizePagination(data.pagination) ?? {
+    page,
+    pageSize,
+    totalItems: bookings.length,
+    totalPages: 1,
+    hasNext: false,
+  };
+
+  return { bookings, pagination };
+}
+
+export async function getMyBookings(): Promise<BookingDetail[]> {
+  const result = await getBookingsPage(1, 50);
+  return result.bookings;
 }
 
 export async function startCheckout(bookingId: string): Promise<CheckoutSessionResponse> {

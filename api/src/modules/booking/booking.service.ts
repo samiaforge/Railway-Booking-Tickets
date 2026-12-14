@@ -378,15 +378,29 @@ const getBookingById = async (
   return review;
 };
 
+export type BookingPagination = {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  hasNext: boolean;
+};
+
+export type BookingListResult = {
+  bookings: BookingReview[];
+  pagination: BookingPagination;
+};
+
 const listBookings = async (
   userId: string,
   roles: string[],
-  tripIdFilter?: string,
-): Promise<BookingReview[]> => {
+  options?: { tripId?: string; page?: number; pageSize?: number },
+): Promise<BookingListResult> => {
   await runLazyExpiry();
 
   const isStaff = roles.some((role) => role === "admin" || role === "operator");
   const query: Record<string, unknown> = {};
+  const tripIdFilter = options?.tripId?.trim();
 
   if (isStaff) {
     if (tripIdFilter) {
@@ -399,9 +413,21 @@ const listBookings = async (
     query.userId = userId;
   }
 
+  const pageSizeRaw = options?.pageSize ?? 10;
+  const pageRaw = options?.page ?? 1;
+  const pageSize = Number.isFinite(pageSizeRaw) ? Math.min(50, Math.max(1, Math.floor(pageSizeRaw))) : 10;
+  const requestedPage = Number.isFinite(pageRaw) ? Math.max(1, Math.floor(pageRaw)) : 1;
+
+  const totalItems = await bookingsCollection.countDocuments(query);
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const skip = (page - 1) * pageSize;
+
   const bookings = await bookingsCollection
     .find(query)
     .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(pageSize)
     .toArray();
 
   const results: BookingReview[] = [];
@@ -412,7 +438,16 @@ const listBookings = async (
     }
   }
 
-  return results;
+  return {
+    bookings: results,
+    pagination: {
+      page,
+      pageSize,
+      totalItems,
+      totalPages,
+      hasNext: page < totalPages,
+    },
+  };
 };
 
 const createHold = async (userId: string, body: unknown): Promise<HoldResult> => {

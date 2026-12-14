@@ -94,10 +94,17 @@ const listBookings = async (req: Request, res: Response) => {
   }
 
   const tripId = typeof req.query.tripId === "string" ? req.query.tripId : undefined;
+  const page = typeof req.query.page === "string" ? Number.parseInt(req.query.page, 10) : undefined;
+  const pageSize =
+    typeof req.query.pageSize === "string" ? Number.parseInt(req.query.pageSize, 10) : undefined;
 
   try {
-    const bookings = await bookingService.listBookings(user.id, user.roles, tripId);
-    res.json({ bookings });
+    const result = await bookingService.listBookings(user.id, user.roles, {
+      tripId,
+      page,
+      pageSize,
+    });
+    res.json(result);
   } catch (error) {
     if (error instanceof BookingError) {
       res.status(error.status).json({
