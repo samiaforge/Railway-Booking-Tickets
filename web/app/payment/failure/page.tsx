@@ -16,7 +16,12 @@ import { BookingProgress } from "@/components/booking/BookingProgress";
 import { SiteNavbar } from "@/components/site-navbar";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { getBookingById } from "@/lib/api/bookings";
+import {
+  isValidBookingId,
+  isValidBookingReference,
+  normalizeBookingIdentifier,
+  getBookingById,
+} from "@/lib/api/bookings";
 import { formatBdt, formatJourneyDate } from "@/lib/trip-utils";
 import type { BookingDetail } from "@/types/booking";
 
@@ -319,7 +324,15 @@ function BookingFailureView({ bookingId }: { bookingId: string }) {
 
 function PaymentFailureContent() {
   const searchParams = useSearchParams();
-  const bookingId = searchParams.get("bookingId") ?? searchParams.get("reference") ?? "";
+  const rawBookingId = normalizeBookingIdentifier(searchParams.get("bookingId"));
+  const rawReference = normalizeBookingIdentifier(searchParams.get("reference"));
+
+  let bookingId = "";
+  if (isValidBookingId(rawBookingId)) {
+    bookingId = rawBookingId;
+  } else if (isValidBookingReference(rawReference)) {
+    bookingId = rawReference;
+  }
 
   if (!bookingId) {
     return <MissingBooking />;

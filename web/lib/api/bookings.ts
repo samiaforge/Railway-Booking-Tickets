@@ -20,11 +20,68 @@ export type BookingsPageResult = {
 
 type ApiErrorBody = {
   error?: {
+    code?: string;
     message?: string;
   };
 };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+const BOOKING_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+const BOOKING_REFERENCE_PATTERN = /^RWL[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
+const BOOKING_LOOKUP_STATUS_MESSAGES: Record<number, string> = {
+  401: "Please sign in to view this booking.",
+  403: "You do not have permission to view this booking.",
+  404: "Booking not found.",
+};
+
+export class BookingLookupError extends Error {
+  status: number;
+  code: string;
+  backendMessage: string;
+
+  constructor(params: {
+    status: number;
+    code: string;
+    message: string;
+    backendMessage?: string;
+  }) {
+    super(params.message);
+    this.name = "BookingLookupError";
+    this.status = params.status;
+    this.code = params.code;
+    this.backendMessage = params.backendMessage ?? params.message;
+  }
+}
+
+export function normalizeBookingIdentifier(value: string | null | undefined) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export function isValidBookingId(value: string | null | undefined) {
+  return BOOKING_ID_PATTERN.test(normalizeBookingIdentifier(value));
+}
+
+export function isValidBookingReference(value: string | null | undefined) {
+  return BOOKING_REFERENCE_PATTERN.test(normalizeBookingIdentifier(value));
+}
+
+export function isValidBookingLookupIdentifier(
+  value: string | null | undefined,
+) {
+  return isValidBookingId(value) || isValidBookingReference(value);
+}
+
+export function bookingLookupErrorMessage(
+  error: unknown,
+  fallback = "Booking could not be loaded.",
+) {
+  if (!(error instanceof BookingLookupError)) {
+    return error instanceof Error ? error.message : fallback;
+  }
+
+  return BOOKING_LOOKUP_STATUS_MESSAGES[error.status] ?? error.message;
+}
 
 async function getJwtToken() {
   const response = await fetch(`${API_URL}/api/auth/token`, {
@@ -53,13 +110,24 @@ async function getAuthHeaders() {
   };
 }
 
-async function readErrorMessage(response: Response, fallback: string) {
+async function readApiError(
+  response: Response,
+  fallback: string,
+): Promise<{ message: string; code: string }> {
   try {
     const body = (await response.json()) as ApiErrorBody;
-    return body.error?.message || fallback;
+    return {
+      message: body.error?.message || fallback,
+      code: body.error?.code || "",
+    };
   } catch {
-    return fallback;
+    return { message: fallback, code: "" };
   }
+}
+
+async function readErrorMessage(response: Response, fallback: string) {
+  const { message } = await readApiError(response, fallback);
+  return message;
 }
 
 export async function createHold(input: HoldRequest): Promise<HoldResponse> {
@@ -78,9 +146,19 @@ export async function createHold(input: HoldRequest): Promise<HoldResponse> {
 }
 
 export async function getBookingById(bookingId: string): Promise<BookingDetail> {
+  const normalizedBookingId = normalizeBookingIdentifier(bookingId);
+
+  if (!isValidBookingLookupIdentifier(normalizedBookingId)) {
+    throw new BookingLookupError({
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message: "This booking identifier is invalid.",
+    });
+  }
+
   const headers = await getAuthHeaders();
   const response = await fetch(
-    `${API_URL}/api/v1/bookings/${encodeURIComponent(bookingId)}`,
+    `${API_URL}/api/v1/bookings/${encodeURIComponent(normalizedBookingId)}`,
     {
       headers,
       cache: "no-store",
@@ -88,7 +166,17 @@ export async function getBookingById(bookingId: string): Promise<BookingDetail> 
   );
 
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, "Booking could not be loaded."));
+    const { message: backendMessage, code } = await readApiError(
+      response,
+      "Booking could not be loaded.",
+    );
+    throw new BookingLookupError({
+      status: response.status,
+      code: code || "BOOKING_LOAD_FAILED",
+      message:
+        BOOKING_LOOKUP_STATUS_MESSAGES[response.status] ?? backendMessage,
+      backendMessage,
+    });
   }
 
   return (await response.json()) as BookingDetail;

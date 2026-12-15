@@ -10,7 +10,13 @@ import { TripJourneySummary } from "@/components/booking/TripJourneySummary"
 import { SiteNavbar } from "@/components/site-navbar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { getBookingById, startCheckout } from "@/lib/api/bookings"
+import {
+  bookingLookupErrorMessage,
+  getBookingById,
+  isValidBookingId,
+  normalizeBookingIdentifier,
+  startCheckout,
+} from "@/lib/api/bookings"
 import { formatBdt } from "@/lib/trip-utils"
 import type { BookingDetail } from "@/types/booking"
 
@@ -29,6 +35,43 @@ const idTypeLabels: Record<
 > = {
   nid: "NID",
   birth_registration: "Birth registration",
+}
+
+const APPROVED_SSLCOMMERZ_GATEWAY_HOSTNAMES = new Set([
+  "sandbox.sslcommerz.com",
+])
+
+function getSafeSslCommerzGatewayUrl(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null
+  }
+
+  const raw = value.trim()
+  if (!raw) {
+    return null
+  }
+
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    return null
+  }
+
+  if (url.protocol !== "https:") {
+    return null
+  }
+
+  // Exact hostname allowlist only (no wildcard or suffix matching).
+  if (!APPROVED_SSLCOMMERZ_GATEWAY_HOSTNAMES.has(url.hostname)) {
+    return null
+  }
+
+  if (url.username || url.password || url.port) {
+    return null
+  }
+
+  return url.toString()
 }
 
 function formatHoldExpiry(value: string | null) {
@@ -68,9 +111,7 @@ function BookingReviewForm({
       } catch (error) {
         if (!active) return
         setLoadError(
-          error instanceof Error
-            ? error.message
-            : "Booking could not be loaded."
+          bookingLookupErrorMessage(error, "Booking could not be loaded.")
         )
       } finally {
         if (active) setIsLoading(false)
@@ -90,7 +131,17 @@ function BookingReviewForm({
 
     try {
       const session = await startCheckout(booking.bookingId)
-      window.location.assign(session.gatewayUrl)
+      const gatewayUrl = getSafeSslCommerzGatewayUrl(session.gatewayUrl)
+
+      if (!gatewayUrl) {
+        setPayError(
+          "Payment could not be started because the payment gateway response was invalid. Please try again."
+        )
+        setIsPaying(false)
+        return
+      }
+
+      window.location.assign(gatewayUrl)
     } catch (error) {
       setPayError(
         error instanceof Error ? error.message : "Payment could not be started."
@@ -312,7 +363,8 @@ function TripPaymentContent() {
   const params = useParams<{ tripId: string }>()
   const searchParams = useSearchParams()
   const tripId = params.tripId
-  const bookingId = searchParams.get("bookingId") ?? ""
+  const rawBookingId = normalizeBookingIdentifier(searchParams.get("bookingId"))
+  const bookingId = isValidBookingId(rawBookingId) ? rawBookingId : ""
 
   let content: React.ReactNode
 
