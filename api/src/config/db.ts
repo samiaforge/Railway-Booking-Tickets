@@ -1,28 +1,44 @@
 import dns from "node:dns";
-import { MongoClient } from 'mongodb';
-import "dotenv/config"
-
-
+import { MongoClient } from "mongodb";
+import "dotenv/config";
 
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
+function getMongoUri() {
+  const explicitUri = process.env.MONGODB_URI?.trim();
+  if (explicitUri) {
+    return explicitUri;
+  }
 
-const client = new MongoClient(`mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.w23gcv8.mongodb.net/`);
+  const user = process.env.DB_USER?.trim();
+  const pass = process.env.DB_PASS?.trim();
+  if (user && pass) {
+    return `mongodb+srv://${user}:${pass}@cluster0.w23gcv8.mongodb.net/`;
+  }
+
+  throw new Error("MongoDB connection string is not configured.");
+}
+
+const client = new MongoClient(getMongoUri());
+
+let connectionPromise: Promise<MongoClient> | null = null;
 
 export async function connectToMongoDB() {
+  if (!connectionPromise) {
+    connectionPromise = client.connect();
+  }
+
   try {
-    await client.connect();
-    console.log("You successfully connected to MongoDB!");
-    return client;
-  } catch (err) {
-    console.dir(err);
+    return await connectionPromise;
+  } catch (error) {
+    connectionPromise = null;
+    throw error;
   }
 }
 
+export const db = client.db("railwayDB");
 
-export const db = client.db('railwayDB')
-
-// Call this only when your application terminates
 export async function disconnectFromMongoDB() {
+  connectionPromise = null;
   await client.close();
 }

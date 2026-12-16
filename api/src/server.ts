@@ -1,4 +1,4 @@
-import app from "./app.ts";
+import app from "./express-app.ts";
 import { connectToMongoDB } from "./config/db.ts";
 
 const port = Number(process.env.PORT) || 5000;
