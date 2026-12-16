@@ -1,6 +1,6 @@
 ﻿import { randomBytes } from "node:crypto";
+import { createRequire } from "node:module";
 import { ObjectId } from "mongodb";
-import SSLCommerzPayment from "sslcommerz-lts";
 import { runLazyExpiry } from "../../lib/lazy-expiry.ts";
 import {
   bookingsCollection,
@@ -15,6 +15,25 @@ import {
   type Payment,
   type PaymentNotification,
 } from "./payment.model.ts";
+
+type SslCommerzInitResponse = {
+  GatewayPageURL?: string;
+  sessionkey?: string;
+  failedreason?: string;
+};
+
+type SslCommerzClient = {
+  init: (data: Record<string, unknown>) => Promise<SslCommerzInitResponse>;
+};
+
+type SslCommerzPaymentConstructor = new (
+  storeId: string,
+  storePassword: string,
+  live?: boolean,
+) => SslCommerzClient;
+
+const require = createRequire(import.meta.url);
+const SSLCommerzPayment = require("sslcommerz-lts") as SslCommerzPaymentConstructor;
 
 const CONFIRMATION_LEASE_MS = 5 * 60 * 1000;
 const EMAIL_LEASE_MS = 60_000;
@@ -312,11 +331,7 @@ const initPayment = async (userId: string, rawBookingId: unknown) => {
   let gatewayResponseReceived = false;
   try {
     const sslcz = getSslCommerz();
-    const apiResponse = (await sslcz.init(data)) as {
-      GatewayPageURL?: string;
-      sessionkey?: string;
-      failedreason?: string;
-    };
+    const apiResponse = await sslcz.init(data);
     gatewayResponseReceived = true;
     gatewayUrl = asString(apiResponse?.GatewayPageURL);
     sessionKey = asString(apiResponse?.sessionkey) || null;
